@@ -115,4 +115,7 @@ RUN printf '[init]\n\tdefaultBranch = main\n[safe]\n\tdirectory = *\n' > /etc/gi
 
 EXPOSE 6080 8095
 
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
+  CMD curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null && curl -fsS http://127.0.0.1:8095/api/health >/dev/null
+
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

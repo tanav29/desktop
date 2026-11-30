@@ -20,7 +20,8 @@ curl http://localhost:8095/api/health  # -> {"ok": true, "version": "2.0.0", ...
 ## Pick a computer by port
 
 Every computer runs its own daemon. In `docker-compose.yml` each one publishes
-a distinct host port (8095, 8096, ...). That port **is** the computer's id:
+a distinct host port (8095, 8096, ...). Use that port as the SDK's HTTP address.
+The daemon reports its desktop name at `GET /api/identity`.
 
 ```ts
 import { Desktop, Computers } from "computer-use-sdk";
@@ -35,6 +36,13 @@ const live = await Computers.discover({ ports: [8095, 8096, 8097] });
 `host` defaults to `localhost`; `workspace` (default `./workspace`) is the host
 path of that computer's mounted folder, used for `screenshot()` return values.
 `Desktop.baseUrl` shows where calls go.
+
+For a protected desktop, pass `token` to the HTTP client.
+
+```ts
+const desktop = new Desktop({ port: 8096, token: process.env.DESKTOP_TOKEN });
+await desktop.cmd("whoami");
+```
 
 ## Usage — controlling *and* killing
 

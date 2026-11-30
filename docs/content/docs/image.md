@@ -72,6 +72,8 @@ Set these in `docker-compose.yml` (or your shell env):
 |---|---|---|
 | `RESOLUTION` | `1600x900` | Virtual display geometry (set in Compose) |
 | `DESKTOP_NAME` | `default` | Name used to select the desktop |
+| `DESKTOP_TOKEN` | unset | API bearer token |
+| `DESKTOP_VNC_PASSWORD` | unset | Password for the noVNC viewer |
 | `DESKTOP_MEMORY_LIMIT` | `3g` | Maximum container memory |
 | `DESKTOP_CPUS` | `2` | Maximum CPU time in cores |
 | `DISPLAY` | `:99` | X display used by everything GUI |
@@ -86,9 +88,9 @@ Set these in `docker-compose.yml` (or your shell env):
 mem_limit: ${DESKTOP_MEMORY_LIMIT:-3g}
 cpus: ${DESKTOP_CPUS:-2}
 restart: unless-stopped
-healthcheck:         # probes BOTH the viewer page and /api/health,
-  interval: 30s      # so a dead desktop fails instead of faking healthy
 ```
+
+The image healthcheck probes the viewer page and `/api/health` every 30 seconds.
 
 Check health yourself:
 

@@ -17,6 +17,8 @@ export interface DesktopOptions {
   host?: string;
   /** Host path of the computer's mounted workspace, default "./workspace". */
   workspace?: string;
+  /** Bearer token for a protected desktop. */
+  token?: string;
 }
 
 export interface CmdOptions {
@@ -248,11 +250,26 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
 
 /** HTTP client for a computer's daemon (daemon/daemon.py). */
 class ApiClient {
-  constructor(readonly baseUrl: string) {}
+  readonly #token?: string;
+
+  constructor(readonly baseUrl: string, token?: string) {
+    this.#token = token;
+  }
+
+  private async request(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const headers = new Headers(init.headers);
+    if (this.#token) headers.set("Authorization", `Bearer ${this.#token}`);
+    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, { ...init, headers }, timeoutMs);
+    if (res.status === 401) {
+      await res.body?.cancel();
+      throw new Error(`HTTP 401 ${path}: a valid desktop bearer token is required`);
+    }
+    return res;
+  }
 
   async health(): Promise<boolean> {
     try {
-      const res = await fetchWithTimeout(`${this.baseUrl}/api/health`, {}, 1500);
+      const res = await this.request("/api/health", {}, 1500);
       return res.ok;
     } catch {
       return false;
@@ -261,7 +278,7 @@ class ApiClient {
 
   async healthDetailed(): Promise<any> {
     try {
-      const res = await fetchWithTimeout(`${this.baseUrl}/api/info`, {}, 3000);
+      const res = await this.request("/api/info", {}, 3000);
       const text = await res.text();
       try {
         return JSON.parse(text);
@@ -274,8 +291,8 @@ class ApiClient {
   }
 
   async post(path: string, body: unknown, timeoutMs: number): Promise<ApiJson> {
-    const res = await fetchWithTimeout(
-      `${this.baseUrl}${path}`,
+    const res = await this.request(
+      path,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -295,13 +312,13 @@ class ApiClient {
   }
 
   async getBuffer(path: string, timeoutMs = 60_000): Promise<Buffer> {
-    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, {}, timeoutMs);
+    const res = await this.request(path, {}, timeoutMs);
     if (!res.ok) throw new Error(`HTTP ${res.status} ${path}: ${(await res.text()).slice(0, 500)}`);
     return Buffer.from(await res.arrayBuffer());
   }
 
   async getJson(path: string, timeoutMs = 5_000): Promise<any> {
-    const res = await fetchWithTimeout(`${this.baseUrl}${path}`, {}, timeoutMs);
+    const res = await this.request(path, {}, timeoutMs);
     const text = await res.text();
     let json: any = null;
     try {
@@ -349,7 +366,7 @@ export class Desktop {
     this.host = opts.host ?? "localhost";
     this.baseUrl = `http://${this.host}:${this.port}`;
     this.workspace = path.resolve(opts.workspace ?? "./workspace");
-    this.api = new ApiClient(this.baseUrl);
+    this.api = new ApiClient(this.baseUrl, opts.token);
   }
 
   // -------------------------------------------------------------------------
