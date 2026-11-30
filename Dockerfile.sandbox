@@ -1,0 +1,9 @@
+FROM debian:stable-slim
+ENV DEBIAN_FRONTEND=noninteractive DESKTOP_HEADLESS=1 LANG=C.UTF-8
+RUN apt-get update && apt-get install -y --no-install-recommends python3-minimal bash ca-certificates curl git ripgrep procps xdotool \
+    && rm -rf /var/lib/apt/lists/* && mkdir -p /workspace
+WORKDIR /workspace
+COPY daemon/daemon.py /opt/daemon.py
+EXPOSE 8095
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD curl -fsS http://127.0.0.1:8095/api/health >/dev/null || exit 1
+ENTRYPOINT ["python3", "/opt/daemon.py"]

@@ -9,3 +9,5 @@ __pycache__
 *.tsbuildinfo
 .claude
 *.tsbuildinfo
+
+.sandbox-workspaces/

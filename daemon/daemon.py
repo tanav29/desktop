@@ -51,6 +51,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+HEADLESS = os.environ.get("DESKTOP_HEADLESS") == "1"
 DISPLAY = os.environ.get("DISPLAY", ":99")
 DESKTOP_NAME = os.environ.get("DESKTOP_NAME", "default")
 DESKTOP_TOKEN = os.environ.pop("DESKTOP_TOKEN", "")
@@ -135,6 +136,8 @@ def display_ok() -> bool:
     desktop was gone. Result is cached briefly because the UI polls every 5s and
     the SDK gives /api/health a 1s budget.
     """
+    if HEADLESS:
+        return True
     now = time.monotonic()
     if now - _health["at"] < HEALTH_TTL:
         return bool(_health["ok"])
@@ -1140,6 +1143,8 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_get(self) -> None:
         route = self._route()
         q = parse_qs(urlparse(self.path).query)
+        if HEADLESS and route.removeprefix("/api") in ("/windows", "/observe", "/pointer", "/record"):
+            return self._json(404, {"error": "Desktop features are unavailable in a sandbox"})
         if route == "/api/identity":
             return self._json(200, {"name": DESKTOP_NAME})
         if route in ("/", "/api/health", "/health"):
@@ -1156,7 +1161,7 @@ class Handler(BaseHTTPRequestHandler):
                 "workersAlive": info["workersAlive"],
             }
             if route == "/":
-                body["instructions"] = DESKTOP_INSTRUCTIONS
+                body["instructions"] = ("Run shell commands with POST /api/cmd and {\"cmd\":\"ls /workspace\"}. Use the bearer token for authenticated requests." if HEADLESS else DESKTOP_INSTRUCTIONS)
             return self._json(200 if ok else 503, body)
         if route in ("/api/info", "/info"):
             info = _system_info()
@@ -1242,6 +1247,8 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_post(self) -> None:
         route = self._route()
         body = self._body()
+        if HEADLESS and route.removeprefix("/api") in ("/actions", "/type", "/key", "/mouse", "/click", "/windows", "/screenshot", "/record/capture", "/record/build", "/share"):
+            return self._json(404, {"error": "Desktop features are unavailable in a sandbox"})
 
         if route in ("/api/cmd", "/cmd", "/api/exec", "/exec"):
             script = body.get("cmd", body.get("command", ""))

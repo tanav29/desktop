@@ -5,3 +5,5 @@
 !daemon/daemon.py
 !novnc/
 !novnc/desktop.html
+
+!Dockerfile.sandbox
