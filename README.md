@@ -74,3 +74,18 @@ improvement.
 | [`novnc/`](novnc/) | Browser viewer assets |
 | [`sdk/`](sdk/) | TypeScript client for the daemon |
 | [`docs/`](docs/) | Documentation site and Markdown guides |
+
+## Run a Linux sandbox
+
+For command execution without a graphical desktop, start a headless sandbox:
+
+```sh
+node desktop-cli.mjs new sandbox --name coding --token your-token
+```
+
+The launcher also generates a token when `--token` is omitted. CPU, memory,
+API port, workspace and build options work as for desktops. Sandboxes publish
+only the API port and store files in `.sandbox-workspaces/<name>` by default.
+Use `POST /api/cmd` (or `/api/exec`) to run commands in `/workspace`; desktop
+and viewer endpoints are unavailable. Commands run as root inside the container,
+just as they do in desktop containers.
