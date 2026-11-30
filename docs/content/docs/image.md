@@ -3,9 +3,9 @@ title: The Computer Image
 description: What's inside the Docker image — desktop, tools, resources, and configuration.
 ---
 
-The computer is a Docker image (`computer-desktop`, built from the repo's
-`Dockerfile`): a real Debian 13 (trixie) desktop, small enough to boot in
-seconds and capped at 2 CPU / 3 GB RAM.
+The repo's `Dockerfile` builds a Debian desktop with XFCE and Chromium.
+The named launcher and Docker Compose apply configurable limits to each
+container, defaulting to 2 CPUs and 3 GB of memory.
 
 The image builds Git in a separate stage and leaves the build toolchain and
 unneeded Scalar binary out of the final image. Chromium remains included for
@@ -58,7 +58,8 @@ docker compose exec -d desktop bash -c 'apt-get update && apt-get install -y --n
 
 ## Files and persistence
 
-- `/workspace` inside the container is mounted from `./workspace` on your host.
+- `/workspace` inside the container is mounted from `.desktop-workspaces/<name>`
+  with the named launcher or `./workspace` with Compose by default.
 - Screenshots written to `/workspace` land directly on your host disk.
 - SDK worker logs live under `/workspace/.workers/<title>/console.log`.
 - Everything outside `/workspace` is ephemeral — reset with

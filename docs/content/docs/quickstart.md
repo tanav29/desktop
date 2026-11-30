@@ -1,121 +1,94 @@
 ---
 title: Quickstart
-description: Boot a computer, open it in your browser, and drive it from the SDK.
+description: Launch named Linux desktops, open noVNC, and give an agent access to the daemon.
 ---
 
-Get a disposable Linux computer running on your machine, then drive it from
-code. Total time: about two minutes.
+## Launch a named desktop
 
-## Prerequisites
+Install [Docker](https://docs.docker.com/get-docker/) and Node.js 20 or newer.
+Run these commands in your terminal:
 
-- [Docker](https://docs.docker.com/get-docker/) (Docker Desktop works fine)
-- Node.js 18+ — only if you want to use the TypeScript SDK
-
-## 1. Configure and boot the desktop
-
-Clone the repository, then set a name, maximum memory, and CPU allocation before
-starting it. These examples use a 3 GB memory limit and up to 2 CPU cores.
-
-```bash
-git clone https://github.com/tanav29/desktop && cd desktop
-DESKTOP_NAME=research DESKTOP_MEMORY_LIMIT=3g DESKTOP_CPUS=2 docker compose up -d --build
+```sh
+git clone https://github.com/tanav29/desktop.git
+cd desktop
+node desktop-cli.mjs new --name research --cpus 2 --memory 3g
 ```
 
-In PowerShell, set the variables first instead:
+The launcher builds the image the first time and reuses it for later desktops.
+It prints a localhost API URL, an API bearer token, a noVNC URL, and a noVNC
+password. Keep the credentials private. Wait for `healthy` in:
 
-```powershell
-$env:DESKTOP_NAME = "research"
-$env:DESKTOP_MEMORY_LIMIT = "3g"
-$env:DESKTOP_CPUS = "2"
-docker compose up -d --build
+```sh
+docker ps --filter name=desktop-research
 ```
 
-The name identifies the desktop to the agent; it is not the Docker container
-name. The memory limit is a maximum, not a reservation or the host's total RAM.
-The CPU value is a CPU-time limit and can be fractional (for example `1.5`).
-Docker Desktop must have enough memory and CPUs allocated to run the container.
-Omit these settings for the defaults: `default`, `3g`, and `2`.
+## Open the desktop
 
-Check startup and the applied limits:
+Open the printed noVNC URL and enter the viewer password. You can see and
+interact with the same XFCE session your agent controls.
 
-```bash
-docker compose ps
-docker inspect $(docker compose ps -q desktop) --format 'Memory limit: {{.HostConfig.Memory}} bytes; CPUs: {{.HostConfig.NanoCpus}} nanocpus'
-curl http://localhost:8095/api/identity
+## Connect your agent
+
+Point your agent at the printed API URL and tell it to read `GET /`. The
+response includes the `instructions` guide. To check it manually, replace
+`49152` with your printed API port:
+
+```sh
+curl http://127.0.0.1:49152/
+curl http://127.0.0.1:49152/api/identity
 ```
 
-In PowerShell, use `docker inspect (docker compose ps -q desktop) --format 'Memory limit: {{.HostConfig.Memory}} bytes; CPUs: {{.HostConfig.NanoCpus}} nanocpus'`.
-One billion nanocpus equals one CPU. See [Docker setup](/docs/docker) for
-multiple desktops and changing settings later.
+In PowerShell, use `curl.exe`. These two endpoints are available without a
+token. Supply the bearer token through your agent's secret configuration
+for desktop actions, shell commands, and screenshots.
 
-## 2. Verify and look at it
+To connect from Node.js, build the SDK from the checkout:
 
-The daemon answers on port **8095**, the desktop viewer on port **6080**:
-
-```bash
-curl http://localhost:8095/api/health   # -> {"ok": true, "display": ":99"}
+```sh
+cd sdk
+npm ci
+npm run build
 ```
 
-Open **http://localhost:6080/vnc.html** in your browser for the live desktop.
+From `sdk/`, run the following as a Node.js module. Replace `49152` with the
+printed API port and set `DESKTOP_TOKEN` in your local environment to the
+token printed by the launcher.
 
-| Port | What |
-|---|---|
-| `6080` | noVNC viewer — the desktop, for humans |
-| `8095` | HTTP daemon — the control plane, for agents |
+```js
+import { Desktop } from "./dist/index.js";
 
-## 3. Drive it from the SDK
+const desktop = new Desktop({
+  host: "127.0.0.1",
+  port: 49152,
+  token: process.env.DESKTOP_TOKEN,
+  workspace: "../.desktop-workspaces/research",
+});
 
-```bash
-cd sdk && npm install && npm run build && node smoke.mjs
+await desktop.create("xterm", { title: "desktop-demo" });
+await desktop.waitFor("desktop-demo");
+await desktop.screenshot("example.png");
 ```
 
-Or write your own script:
+The screenshot appears in `.desktop-workspaces/research/example.png` at
+the repository root.
 
-```ts
-import { computer } from "computer-use-sdk";
+## Add another desktop
 
-// shell — the escape hatch
-await computer.cmd("pgrep -f xfce4-session");
+From the repository root, run:
 
-// launch an app with a unique title
-await computer.create("chromium https://example.com", { title: "web-1" });
-
-// a whole input sequence in ONE round-trip
-await computer.actions([
-  { do: "wait_for", window: "Chromium", timeoutMs: 45_000 },
-  { do: "focus",    window: "Chromium" },
-  { do: "key",      keys: "ctrl+l" },
-  { do: "paste",    text: "https://news.ycombinator.com" },
-  { do: "key",      keys: "Return" },
-]);
-
-await computer.screenshot("state.png"); // -> workspace/state.png on your host
-await computer.kill("web-1");
+```sh
+node desktop-cli.mjs new --name coding --cpus 1.5 --memory 4g
 ```
 
-## 4. Watch it live
+Use its printed URL and token to connect a second agent. Both desktops run
+independently and write to separate host workspaces.
 
-```ts
-const feed = await computer.live(); // MJPEG stream on http://localhost:8090
-for await (const frame of computer.frames({ fps: 4 })) {
-  // JPEG buffers — feed them to a vision model
-}
-await feed.stop();
+```sh
+docker stop desktop-research
+docker start desktop-research
 ```
 
-## Reset
-
-Everything except `./workspace` is disposable:
-
-```bash
-docker compose down && docker compose up -d
-```
-
-Files you drop into `/workspace` inside the container persist on your host
-under `./workspace`.
-
-## Where to next
-
-- [Docker setup](/docs/docker) — ports, env vars, resources, multiple computers.
-- [TypeScript SDK](/docs/sdk) — every method explained.
-- [Daemon API](/docs/daemon) — talk to the computer over raw HTTP.
+Stopping and starting keeps the same container and workspace. After you remove
+a container, launching the same name again reuses its workspace by default.
+See [Docker setup](/docs/docker#run-multiple-computers) for more lifecycle
+commands or [Self-hosting and security](/docs/self-hosting) for remote access.

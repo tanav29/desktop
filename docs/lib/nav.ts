@@ -33,6 +33,7 @@ export const nav: NavSection[] = [
     title: "Guides",
     items: [
       { title: "Docker Setup", slug: "docker", href: "/docs/docker" },
+      { title: "Self-hosting and security", slug: "self-hosting", href: "/docs/self-hosting" },
       { title: "Automation Playbook", slug: "automation", href: "/docs/automation" },
       { title: "Troubleshooting", slug: "troubleshooting", href: "/docs/troubleshooting" },
     ],

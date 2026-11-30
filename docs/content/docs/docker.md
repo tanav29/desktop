@@ -3,9 +3,8 @@ title: Docker Setup
 description: Compose anatomy, lifecycle commands, environment variables, and running multiple computers.
 ---
 
-Everything runs in Docker — nothing is installed on your host but Docker
-itself. This page covers the compose setup, day-to-day commands, and how to run
-more than one computer.
+Use the [named launcher](#run-multiple-computers) to start multiple desktops or
+manage containers directly with Docker Compose.
 
 ## Prerequisites
 
@@ -14,6 +13,11 @@ more than one computer.
 - Enough Docker memory for your workload (the default per-desktop cap is 3 GB)
 
 ## Lifecycle
+
+The checked-in Compose file publishes both ports on all interfaces with
+credentials unset by default. See [Self-hosting and security](/docs/self-hosting#use-docker-compose)
+for loopback bindings and authentication before starting it on a shared
+network or server.
 
 ```bash
 docker compose up -d --build   # build + start (first boot builds the image)
@@ -110,11 +114,9 @@ With Compose, give each desktop its own `-p` project name and set
 project. Set `DESKTOP_TOKEN` for API authentication and `DESKTOP_VNC_PASSWORD`
 to allow viewer connections from outside the container when a token is set.
 
-Eve discovers ports 8095–8099 by default. Set `COMPUTER_DISCOVERY_PORTS` for
-other ports and `COMPUTER_TOKENS` to a JSON object mapping API ports to tokens
-in the web app's server environment. Tell Eve which desktop to use by name.
-The embedded viewer, recording, and share tools use the default desktop.
-Open the launcher's noVNC URLs to watch authenticated desktops separately.
+Give each agent the API URL and token for its assigned desktop. Use
+`GET /api/identity` to check the name and `GET /` for agent instructions.
+Open the launcher's noVNC URLs to switch between desktops in your browser.
 
 ## Verifying health
 

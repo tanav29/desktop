@@ -4,9 +4,7 @@ description: computer-use-sdk — a thin client over the daemon. cmd, create, ac
 ---
 
 `computer-use-sdk` is a thin TypeScript wrapper around the in-container HTTP
-daemon. The SDK never touches docker — every call is one HTTP round-trip to a
-process that is already running, so `cmd()` etc. cost a few ms of overhead
-instead of a ~150 ms+ `docker exec` CLI spawn.
+daemon. It sends requests directly to the API of the desktop you select.
 
 ```bash
 cd sdk
@@ -14,33 +12,37 @@ npm install
 npm run build
 ```
 
-Make sure a computer is running first (`docker compose up -d`, see the
-[Quickstart](/docs/quickstart)), then:
-
-```bash
-curl http://localhost:8095/api/health   # -> {"ok": true, ...}
-```
+Start a named desktop using the [Quickstart](/docs/quickstart) and save its
+printed API port and bearer token.
 
 ## Connect
 
-Every computer runs its own daemon, and its published host **port is the
-computer's id**:
+Use each desktop's published port and token. These examples use the ports
+from the [Docker guide](/docs/docker#run-multiple-computers).
 
 ```ts
 import { Desktop } from "computer-use-sdk";
 
-const comp1 = new Desktop();               // port 8095 — computer #1
-const comp2 = new Desktop({ port: 8096 }); // computer #2
-
-new Desktop({
-  port: 8095,                // which computer — its daemon's host port
-  host: "localhost",         // where the daemon runs
-  workspace: "./workspace",  // host path of the computer's mount (for screenshot paths)
+const research = new Desktop({
+  host: "127.0.0.1",
+  port: 8095,
+  token: process.env.RESEARCH_TOKEN,
+  workspace: ".desktop-workspaces/research",
+});
+const coding = new Desktop({
+  host: "127.0.0.1",
+  port: 8096,
+  token: process.env.CODING_TOKEN,
+  workspace: ".desktop-workspaces/coding",
 });
 ```
 
-A ready-to-use singleton is also exported: `import { computer } from "computer-use-sdk"`.
-`Desktop.baseUrl` shows where calls go.
+Use the path to each host workspace relative to the directory where your
+script runs when you want SDK screenshot paths to resolve locally. For a
+self-hosted desktop, the files remain on the remote Docker host.
+`Desktop.baseUrl` shows where API calls go.
+
+The examples below use `computer` to refer to a connected `Desktop` instance.
 
 ## Methods
 
@@ -78,7 +80,7 @@ await computer.create("chromium https://example.com", { title: "web-1" });
 
 ### `actions(list)` — the main event
 
-A whole input sequence in ONE round-trip. See the [actions vocabulary](/docs/daemon#post-api-actions).
+A whole input sequence in one request. See the [actions vocabulary](/docs/daemon#post-apiactions).
 
 ```ts
 await computer.actions([

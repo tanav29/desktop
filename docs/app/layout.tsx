@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s — desktop docs",
   },
   description:
-    "Documentation for desktop: a computer-use environment for agents. A Dockerized Linux desktop, an HTTP daemon, and a TypeScript SDK.",
+    "Run multiple Linux desktops locally or self-host them with Docker. Connect agents through an HTTP daemon and watch or take over in noVNC.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           {children}
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );

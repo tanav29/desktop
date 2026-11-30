@@ -5,7 +5,7 @@ description: Patterns for driving the desktop — batched actions, verify-before
 
 The primitive under everything is `xdotool` (X11 automation) on `DISPLAY=:99`.
 You rarely need it directly: the daemon wraps it in the [batched actions
-API](/docs/daemon#post-api-actions), and the SDK wraps that in helpers. This
+API](/docs/daemon#post-apiactions), and the SDK wraps that in helpers. This
 page is the playbook — the patterns that make automation reliable.
 
 ## Rule 1: batch, don't trickle
@@ -99,7 +99,7 @@ docker exec linux-desktop convert /workspace/desktop.png \
 Write to `/workspace` so files land on your host disk. From the SDK,
 `screenshot("state.png")` returns the host path directly.
 
-For motion instead of stills, see [`live()` and `frames()`](/docs/sdk#live-frames-watch-it-move).
+For motion instead of stills, see [`live()` and `frames()`](/docs/sdk#live--frames--watch-it-move).
 
 ## Launching apps
 

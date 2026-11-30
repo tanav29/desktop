@@ -5,100 +5,85 @@ import {
   Braces,
   Eye,
   Monitor,
-  RotateCcw,
   Server,
+  Shield,
 } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { HeroTerminal } from "@/components/hero-terminal";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
 const features = [
   {
     icon: Monitor,
-    title: "A real desktop",
-    body: "Debian 13 + XFCE + Chromium in one container, capped at 2 CPU / 3 GB. Xvfb on :99, noVNC in your browser.",
+    title: "A full Linux desktop",
+    body: "Run XFCE and Chromium in Docker. Set CPU and memory limits for each desktop.",
     href: "/docs/image",
     link: "The computer image",
   },
   {
     icon: Server,
-    title: "One HTTP daemon",
-    body: "xdotool, ImageMagick and bash behind a clean API on port 8095. Shell quoting and process cleanup handled for you.",
+    title: "Full desktop control",
+    body: "Agents can run shell commands, launch apps, control keyboard and mouse, and inspect the screen through HTTP.",
     href: "/docs/daemon",
     link: "Daemon API",
   },
   {
     icon: Braces,
     title: "TypeScript SDK",
-    body: "actions, cmd, create, kill, screenshot, live, frames — every call is one millisecond-level round-trip.",
+    body: "Connect to a named desktop from Node.js, batch input actions, and capture frames for vision models.",
     href: "/docs/sdk",
     link: "SDK reference",
   },
   {
     icon: Eye,
-    title: "Watch it work",
-    body: "noVNC viewer for humans, MJPEG stream + JPEG frame generator for agents and vision models.",
-    href: "/docs/sdk#live-frames-watch-it-move",
-    link: "live() and frames()",
-  },
-  {
-    icon: RotateCcw,
-    title: "Disposable by design",
-    body: "Boot with one command, reset with docker compose down. Only ./workspace persists — nothing to clean up.",
-    href: "/docs/docker",
-    link: "Docker setup",
+    title: "See and take over",
+    body: "Open the same desktop your agent uses in noVNC and interact with it from your browser.",
+    href: "/docs/quickstart#open-the-desktop",
+    link: "Open the viewer",
   },
   {
     icon: Boxes,
-    title: "Model-agnostic",
-    body: "Plain HTTP end to end. Claude, GPT, Gemini, GLM or a bash script — if it can call an API, it can drive the computer.",
-    href: "/docs/architecture",
-    link: "Architecture",
+    title: "Multiple named desktops",
+    body: "Give each agent or task its own desktop, with separate ports, credentials, and persistent files.",
+    href: "/docs/docker#run-multiple-computers",
+    link: "Run multiple desktops",
+  },
+  {
+    icon: Shield,
+    title: "Private self-hosting",
+    body: "The launcher binds to localhost and generates an API token and a separate viewer password. Connect remotely over SSH.",
+    href: "/docs/self-hosting",
+    link: "Self-hosting and security",
   },
 ];
 
-const architecture = `┌──────────────────── your machine ────────────────────┐
-│                                                      │
-│   web UI (Next.js) ────── eve agent                  │
-│     (chat + live        (tools + loop)               │
-│      desktop pane)                                   │
-│                           │                          │
-│                    computer-use-sdk                  │
-│                           │ HTTP                     │
-│                           ▼                          │
-│   ┌──────────── Docker container ─────────────┐      │
-│   │  daemon :8095   every call = 1 round-trip │      │
-│   │    │                                      │      │
-│   │  XFCE on Xvfb :99  ·  xdotool             │      │
-│   │  x11vnc → websockify → noVNC :6080        │      │
-│   │  Chromium · xterm · ImageMagick  │      │
-│   └───────────────────────────────────────────┘      │
-│                           │                          │
-│              ./workspace persists on host            │
-└──────────────────────────────────────────────────────┘`;
+const architecture = `Agent ── HTTP + bearer token ──> Daemon
+                                    │
+                               XFCE on Xvfb
+                                    │
+Browser ── viewer password ──────> noVNC
 
-const sdkExample = `import { computer } from "computer-use-sdk";
+/workspace <── bind mount ──> Host workspace`;
 
-// launch an app with a unique title
-await computer.create("chromium https://example.com", {
-  title: "web-1",
+const sdkExample = `import { Desktop } from "./dist/index.js";
+
+const desktop = new Desktop({
+  host: "127.0.0.1",
+  port: 49152, // Replace with the printed API port
+  token: process.env.DESKTOP_TOKEN,
+  workspace: "../.desktop-workspaces/research",
 });
 
-// a whole input sequence in ONE round-trip
-await computer.actions([
-  { do: "wait_for", window: "Chromium", timeoutMs: 45_000 },
-  { do: "focus",    window: "Chromium" },
-  { do: "key",      keys: "ctrl+l" },
-  { do: "paste",    text: "https://news.ycombinator.com" },
-  { do: "key",      keys: "Return" },
+await desktop.create("xterm", { title: "desktop-demo" });
+await desktop.actions([
+  { do: "wait_for", window: "desktop-demo" },
+  { do: "focus", window: "desktop-demo" },
+  { do: "type", text: "echo hello" },
+  { do: "key", keys: "Return" },
 ]);
-
-await computer.screenshot("state.png"); // → workspace/state.png
-const feed = await computer.live();     // watch it move
-await computer.kill("web-1");           // dispose`;
+await desktop.screenshot("example.png");`;
 
 export default function LandingPage() {
   return (
@@ -113,38 +98,30 @@ export default function LandingPage() {
             className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black_20%,transparent)]"
           />
           <div className="relative mx-auto max-w-5xl px-4 py-24 text-center sm:px-6 lg:px-8 lg:py-32">
-            <Badge
-              variant="outline"
-              className="mb-6 rounded-full bg-background px-3 py-1 font-mono text-xs font-normal tracking-wide text-muted-foreground"
-            >
-              computer-use environment for agents
-            </Badge>
             <h1 className="mx-auto max-w-3xl text-balance text-4xl font-semibold tracking-tighter sm:text-6xl">
-              Give your agent{" "}
-              <span className="text-muted-foreground">a real computer.</span>
+              Linux desktops for agents
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg">
-              A lightweight Linux desktop that runs entirely inside Docker —
-              with an HTTP daemon and TypeScript SDK so any model can drive it:
-              shell, GUI apps, browser, keyboard, mouse, screen.
+              Run multiple desktops locally or on a server you control. Give
+              each agent an HTTP API for apps, shell commands, and desktop
+              input. Watch or take over from your browser.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Button size="lg" asChild>
-                <Link href="/docs/introduction">
-                  Read the docs
+                <Link href="/docs/quickstart">
+                  Start a local desktop
                   <ArrowRight data-icon="inline-end" />
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/docs/quickstart">Quickstart</Link>
+                <Link href="/docs/self-hosting">Self-host Desktop</Link>
               </Button>
             </div>
 
             <HeroTerminal />
 
-            <p className="mt-8 font-mono text-xs text-muted-foreground">
-              :6080 noVNC viewer&nbsp;&nbsp;·&nbsp;&nbsp;:8095 HTTP
-              daemon&nbsp;&nbsp;·&nbsp;&nbsp;:8090 live stream
+            <p className="mt-6 text-sm text-muted-foreground">
+              Run these commands with Docker and Node.js 20 or newer.
             </p>
           </div>
         </section>
@@ -183,27 +160,26 @@ export default function LandingPage() {
                 Architecture
               </p>
               <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tighter sm:text-4xl">
-                Three layers, each replaceable.
+                A daemon in every desktop
               </h2>
               <p className="mt-4 max-w-md text-pretty leading-7 text-muted-foreground">
-                Every control surface is one HTTP round-trip to a process inside
-                the container — milliseconds per call instead of ~150 ms+
-                spawning <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">docker exec</code> per action.
-                And each computer is just a port.
+                Every container runs its own daemon and XFCE session. Point
+                your agent at the printed API URL and have it read{" "}
+                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">GET /</code>{" "}
+                for desktop control instructions.
               </p>
               <ul className="mt-8 space-y-5">
                 {[
-                  ["Container", "Real GUI desktop: Xvfb → XFCE → x11vnc → noVNC.", "Swap with any X11 desktop"],
-                  ["Daemon", "Python-stdlib HTTP API over xdotool / ImageMagick / bash.", "Swap with anything that speaks HTTP"],
-                  ["SDK", "Thin TS client: actions, cmd, create, kill, screenshot, live, frames.", "Swap with raw fetch() calls"],
-                ].map(([title, body, swap]) => (
+                  ["Agent", "Sends actions to its desktop through HTTP or the TypeScript SDK."],
+                  ["Browser", "Connects through noVNC to view and operate the same desktop."],
+                  ["Workspace", "Keeps files on the Docker host after the container is removed."],
+                ].map(([title, body]) => (
                   <li key={title} className="flex gap-4">
                     <Separator orientation="vertical" className="!h-auto" />
                     <div>
                       <p className="text-sm font-medium">{title}</p>
                       <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                        {body}{" "}
-                        <span className="text-foreground/70">— {swap}.</span>
+                        {body}
                       </p>
                     </div>
                   </li>
@@ -225,7 +201,7 @@ export default function LandingPage() {
             <div className="order-last overflow-hidden rounded-xl border lg:order-first">
               <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2">
                 <span className="font-mono text-xs text-muted-foreground">
-                  drive.ts
+                  sdk/drive.mjs
                 </span>
                 <Link
                   href="/docs/sdk"
@@ -243,17 +219,17 @@ export default function LandingPage() {
                 Drive it from code
               </p>
               <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tighter sm:text-4xl">
-                Batched actions. One round-trip.
+                Control a desktop from Node.js
               </h2>
               <p className="mt-4 max-w-md text-pretty leading-7 text-muted-foreground">
-                Wait for a window, focus it, paste a URL, hit enter — in a
-                single request. When a language model is the caller, one call
-                per task beats one call per keystroke every time.
+                Launch a terminal, then wait for its window, focus it, and type
+                a command in one request. The screenshot is saved in the
+                desktop’s workspace.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button variant="outline" asChild>
-                  <Link href="/docs/quickstart">
-                    Run the smoke test
+                  <Link href="/docs/quickstart#connect-your-agent">
+                    Connect with the SDK
                     <ArrowRight data-icon="inline-end" />
                   </Link>
                 </Button>
@@ -266,21 +242,21 @@ export default function LandingPage() {
         <section>
           <div className="mx-auto max-w-5xl px-4 py-24 text-center sm:px-6 lg:py-32">
             <h2 className="text-balance text-3xl font-semibold tracking-tighter sm:text-5xl">
-              Boot your first computer.
+              Developed in public
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-pretty leading-7 text-muted-foreground">
-              One command, two minutes, zero host dependencies beyond Docker.
-              Reset whenever you like.
+              Browse the source, follow changes to the launcher and daemon,
+              or report an issue on GitHub.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Button size="lg" asChild>
-                <Link href="/docs/quickstart">
-                  Get started
+                <Link href="https://github.com/tanav29/desktop">
+                  View source
                   <ArrowRight data-icon="inline-end" />
                 </Link>
               </Button>
               <Button size="lg" variant="ghost" asChild>
-                <Link href="/docs/troubleshooting">Troubleshooting</Link>
+                <Link href="https://github.com/tanav29/desktop/issues">Project issues</Link>
               </Button>
             </div>
           </div>
@@ -290,8 +266,7 @@ export default function LandingPage() {
       <footer className="border-t">
         <div className="mx-auto flex max-w-screen-2xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p>
-            <span className="font-medium text-foreground">desktop</span> — a
-            computer-use environment for agents.
+            <span className="font-medium text-foreground">desktop</span>
           </p>
           <div className="flex items-center gap-6">
             <Link href="/docs/introduction" className="hover:text-foreground">
