@@ -87,10 +87,16 @@ ENV BROWSER=/usr/local/bin/chromium
 RUN printf '#!/bin/sh\nexec /usr/bin/chromium --no-sandbox --disable-dev-shm-usage --no-first-run "$@"\n' > /usr/local/bin/chromium \
  && chmod +x /usr/local/bin/chromium \
  && ln -s /usr/local/bin/chromium /usr/local/bin/browser \
- && printf '[Desktop Entry]\nType=Application\nName=Chromium\nComment=Web browser\nExec=/usr/local/bin/chromium %%U\nIcon=chromium\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;text/xml;application/xhtml+xml;\n' > /usr/share/applications/chromium.desktop \
- && printf '[Desktop Entry]\nType=Application\nName=File Manager\nComment=Browse files\nExec=pcmanfm\nIcon=system-file-manager\nTerminal=false\nCategories=System;FileManager;\n' > /usr/share/applications/pcmanfm.desktop \
- && mkdir -p /etc/xdg \
- && printf '[Default Applications]\nx-scheme-handler/http=chromium.desktop;\nx-scheme-handler/https=chromium.desktop;\ntext/html=chromium.desktop;\napplication/xhtml+xml=chromium.desktop;\n' > /etc/xdg/mimeapps.list \
+ && update-alternatives --install /usr/bin/x-www-browser x-www-browser /usr/local/bin/chromium 50
+
+# Set the XFCE preferred launchers and the desktop handlers for folders and links.
+RUN sed -i -e 's/^FileManager=.*/FileManager=pcmanfm/' \
+           -e 's/^TerminalEmulator=.*/TerminalEmulator=xterm/' \
+           -e 's/^WebBrowser=.*/WebBrowser=chromium/' /etc/xdg/xfce4/helpers.rc \
+ && printf '[Desktop Entry]\nType=Application\nName=Chromium\nComment=Web browser\nExec=/usr/local/bin/chromium %%U\nIcon=chromium\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;\n' > /usr/share/applications/chromium.desktop \
+ && printf '[Desktop Entry]\nType=Application\nName=File Manager\nComment=Browse files\nExec=pcmanfm %%U\nIcon=system-file-manager\nTerminal=false\nCategories=System;FileManager;\nMimeType=inode/directory;\n' > /usr/share/applications/pcmanfm.desktop \
+ && printf '[Default Applications]\ninode/directory=pcmanfm.desktop;\nx-scheme-handler/http=chromium.desktop;\nx-scheme-handler/https=chromium.desktop;\ntext/html=chromium.desktop;\napplication/xhtml+xml=chromium.desktop;\n' > /etc/xdg/mimeapps.list \
+ && update-alternatives --set x-terminal-emulator /usr/bin/xterm \
  && rm -f /usr/share/applications/debian-uxterm.desktop /usr/share/applications/uxterm.desktop /usr/bin/uxterm \
  && mkdir -p /workspace && chmod 777 /workspace
 
