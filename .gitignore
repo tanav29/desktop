@@ -1,4 +1,5 @@
 workspace
+/.desktop-workspaces/
 uda
 
 node_modules

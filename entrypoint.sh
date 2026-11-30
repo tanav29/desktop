@@ -4,6 +4,11 @@ set -e
 export DISPLAY="${DISPLAY:-:99}"
 export RESOLUTION="${RESOLUTION:-1600x900}"
 
+# Only the daemon needs the API credential. Keep it out of desktop apps.
+api_token="${DESKTOP_TOKEN:-}"
+vnc_password="${DESKTOP_VNC_PASSWORD:-}"
+unset DESKTOP_TOKEN DESKTOP_VNC_PASSWORD
+
 mkdir -p /workspace
 
 DISPLAY_NUM="${DISPLAY#:}"
@@ -42,15 +47,29 @@ xfce4-session &
 SESSION_PID=$!
 
 echo "[entrypoint] Starting x11vnc on 5900"
-x11vnc -forever -shared -nopw -display "${DISPLAY}" >/var/log/x11vnc.log 2>&1 &
+vnc_auth=(-nopw)
+web_listen=6080
+if [ -n "${vnc_password}" ]; then
+    if [[ ! ${vnc_password} =~ ^[A-Za-z0-9+-]{8}$ ]]; then
+        echo "[entrypoint] DESKTOP_VNC_PASSWORD must contain eight letters, digits, plus signs or hyphens" >&2
+        exit 1
+    fi
+    password_file=$(mktemp)
+    printf '%s\n' "${vnc_password}" > "${password_file}"
+    vnc_auth=(-passwdfile "rm:${password_file}")
+elif [ -n "${api_token}" ]; then
+    # Keep an unauthenticated viewer from bypassing the token-protected API.
+    web_listen=127.0.0.1:6080
+fi
+x11vnc -localhost -forever -shared "${vnc_auth[@]}" -display "${DISPLAY}" >/var/log/x11vnc.log 2>&1 &
 X11VNC_PID=$!
 
 echo "[entrypoint] Starting noVNC on 6080"
-(cd /opt/websockify && python3 -m websockify --web /opt/novnc 6080 localhost:5900) &
+(cd /opt/websockify && python3 -m websockify --web /opt/novnc "${web_listen}" 127.0.0.1:5900) &
 WEBSOCKIFY_PID=$!
 
 echo "[entrypoint] Starting HTTP API on 8095"
-python3 /opt/daemon.py &
+DESKTOP_TOKEN="${api_token}" python3 /opt/daemon.py &
 API_PID=$!
 
 cleanup() {

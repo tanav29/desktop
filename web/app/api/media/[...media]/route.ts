@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
  * everything read lives in ./workspace, which is a runtime bind mount anyway.
  */
 
-const WORKSPACE_ROOT = path.resolve(process.cwd(), "../workspace");
+const WORKSPACE_ROOT = path.resolve(/*turbopackIgnore: true*/ process.cwd(), process.env.COMPUTER_WORKSPACE ?? "../workspace");
 
 const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -34,7 +34,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 function safeJoin(segments: string[]): string | null {
-  const target = path.resolve(WORKSPACE_ROOT, ...segments);
+  const target = path.resolve(/*turbopackIgnore: true*/ WORKSPACE_ROOT, ...segments);
   // The resolved path must stay inside the workspace root.
   if (target !== WORKSPACE_ROOT && !target.startsWith(WORKSPACE_ROOT + path.sep)) {
     return null;

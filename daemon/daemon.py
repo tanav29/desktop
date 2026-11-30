@@ -35,11 +35,12 @@ a caller driving this over the network pays one HTTP hop per *task* instead of
 one per keystroke. See ACTION_KINDS for the vocabulary.
 
 Every computer runs one of these (port 8095 by default; publish a different
-host port per computer). This is a root shell over the network — same trust
-level as `docker exec`. Keep it on your machine's localhost only.
+host port per computer). DESKTOP_TOKEN enables bearer authentication for
+control and desktop data. The daemon runs commands as root inside the container.
 """
 
 import glob
+import hmac
 import json
 import os
 import re
@@ -51,6 +52,9 @@ from urllib.parse import parse_qs, urlparse
 
 DISPLAY = os.environ.get("DISPLAY", ":99")
 DESKTOP_NAME = os.environ.get("DESKTOP_NAME", "default")
+DESKTOP_TOKEN = os.environ.pop("DESKTOP_TOKEN", "")
+if DESKTOP_TOKEN and not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", DESKTOP_TOKEN):
+    raise ValueError("DESKTOP_TOKEN must be a valid bearer token")
 RESOLUTION = os.environ.get("RESOLUTION", "1600x900")
 WORKSPACE = "/workspace"
 PORT = int(os.environ.get("API_PORT", "8095"))
@@ -1059,21 +1063,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        if code == 401:
+            self.send_header("WWW-Authenticate", "Bearer")
+            self.send_header("Connection", "close")
         self.end_headers()
         if body:
             self.wfile.write(body)
 
     def _json(self, code: int, obj) -> None:
-        body = json.dumps(obj).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.end_headers()
-        self.wfile.write(body)
+        self._send(code, json.dumps(obj).encode("utf-8"))
+
+    def _authorized(self) -> bool:
+        if not DESKTOP_TOKEN:
+            return True
+        if self.command == "GET" and self._route() in ("/", "/health", "/api/health", "/api/identity"):
+            return True
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() == "bearer" and hmac.compare_digest(token.lstrip().encode("utf-8"), DESKTOP_TOKEN.encode("ascii")):
+            return True
+        # A rejected POST may still have an unread request body.
+        self.close_connection = True
+        self._json(401, {"error": "A valid desktop bearer token is required"})
+        return False
 
     def _body(self) -> dict:
         try:
@@ -1091,12 +1103,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Allow-Max-Age", "86400")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self) -> None:
+        if not self._authorized():
+            return
         t0 = time.monotonic()
         try:
             self._handle_get()
@@ -1195,6 +1209,8 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
+        if not self._authorized():
+            return
         t0 = time.monotonic()
         try:
             self._handle_post()

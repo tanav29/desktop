@@ -79,6 +79,21 @@ Wait for `healthy`, then open **http://localhost:6080/vnc.html** for the desktop
 - 6080 — noVNC desktop · 8095 — HTTP daemon
 - `./workspace` persists; `docker compose down && docker compose up -d` resets the rest
 
+### Start multiple named desktops
+
+Run these commands from the checkout with Docker and Node.js installed.
+
+```sh
+node desktop-cli.mjs new --name research --cpus 2 --memory 3g
+node desktop-cli.mjs new --name coding --cpus 1.5 --memory 4g
+```
+
+Each launch prints its API address, generated bearer token, noVNC address and
+viewer password. Pass `--token` or set `DESKTOP_TOKEN` to supply your own API
+token. Docker assigns free localhost ports by default, and each desktop gets
+its own persistent workspace. See the [Docker guide](docs/content/docs/docker.md#run-multiple-computers)
+for lifecycle commands, fixed ports and SDK setup.
+
 ## Drive it from code
 
 ```bash

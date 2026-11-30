@@ -13,9 +13,12 @@ SDK can do, raw `fetch()` can do too.
 
 ## Security
 
-> **This is a root shell over the network** — same trust level as
-> `docker exec`. Keep it reachable only from your own machine (the default:
-> only port 8095 is published, bound to your localhost).
+The daemon runs commands as root inside the container. The launcher publishes
+the API on localhost and sets a bearer token for each desktop. With Compose,
+set `DESKTOP_TOKEN` to require `Authorization: Bearer <token>` for desktop
+commands and data. `GET /api/identity` and `GET /api/health` stay public for
+discovery and health checks. A missing or wrong token returns `401` on protected
+endpoints. Compose also supports local setups with an empty token.
 
 ## Endpoints
 
@@ -23,6 +26,7 @@ All JSON unless noted.
 
 | Method | Path | Body / Query | Returns |
 |---|---|---|---|
+| GET | `/api/identity` | — | `{"name": "research"}` |
 | GET | `/api/health` | — | `{"ok": true, "display": ":99"}` · 503 when X is down |
 | POST | `/api/cmd` | `{"cmd", "timeoutMs"?}` | `{"exit", "stdout", "stderr"}` |
 | POST | `/api/create` | `{"command", "title"?}` | `{"pid", "log"}` |
