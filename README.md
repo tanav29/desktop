@@ -14,9 +14,6 @@ click, keystroke and window visible in real time. She narrates her work into
 the chat and can post desktop screenshots and a session recording right into
 the conversation.
 
-> 🎬 Demo video: _[add link]_ · Jump to [Architecture](#architecture) or
-> [Quick start](#quick-start)
-
 ## Why
 
 Building computer-use agents means choosing between bad options:

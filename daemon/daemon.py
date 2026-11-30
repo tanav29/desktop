@@ -2,6 +2,7 @@
 """In-container HTTP API for a Linux desktop — the daemon the SDK talks to.
 
 Endpoints (JSON unless noted):
+  GET  /                           -> health response with desktop instructions
   GET  /api/health                 -> {"ok": true, "display": ":99", ...}  (503 if X is down)
   GET  /api/info                   -> extended health + version, uptime, workers, mem
   GET  /api/workers                -> {"workers": [{title, pid, alive, ...}]}
@@ -839,6 +840,15 @@ ACTION_KINDS = (
     "move", "click", "drag", "scroll", "type", "key", "paste", "focus", "wait", "wait_for",
 )
 
+DESKTOP_INSTRUCTIONS = """Use the same API base URL. Send JSON POST bodies and `Authorization: Bearer <token>` if required.
+
+- Launch with `POST /api/create` and `{"command":"pcmanfm /workspace"}`. Use `xterm` for the terminal or `chromium <url>` for the browser.
+- Observe with `GET /api/observe` (JPEG) or `GET /api/windows` (titles).
+- Interact with `POST /api/actions` and `{"actions":[{"do":"click","x":100,"y":200}]}`. Use `key` with `keys` (e.g. `ctrl+l`) or `paste` with `text`. Check `ok` and observe again.
+- Run shell commands with `POST /api/cmd` and `{"cmd":"ls /workspace"}`. Check `exit`. Save files in `/workspace`.
+- Save a screenshot with `POST /api/screenshot` and `{"name":"result.png"}`.
+"""
+
 
 def safe_window(name) -> str:
     """Validate a window pattern.
@@ -1145,6 +1155,8 @@ class Handler(BaseHTTPRequestHandler):
                 "workers": info["workers"],
                 "workersAlive": info["workersAlive"],
             }
+            if route == "/":
+                body["instructions"] = DESKTOP_INSTRUCTIONS
             return self._json(200 if ok else 503, body)
         if route in ("/api/info", "/info"):
             info = _system_info()

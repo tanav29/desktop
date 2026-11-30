@@ -16,9 +16,17 @@ SDK can do, raw `fetch()` can do too.
 The daemon runs commands as root inside the container. The launcher publishes
 the API on localhost and sets a bearer token for each desktop. With Compose,
 set `DESKTOP_TOKEN` to require `Authorization: Bearer <token>` for desktop
-commands and data. `GET /api/identity` and `GET /api/health` stay public for
-discovery and health checks. A missing or wrong token returns `401` on protected
-endpoints. Compose also supports local setups with an empty token.
+commands and data. `GET /`, `GET /api/identity`, and `GET /api/health` stay public
+for discovery and health checks. A missing or wrong token returns `401` on
+protected endpoints. Compose also supports local setups with an empty token.
+
+## Agent instructions
+
+Give an agent the daemon's base URL and tell it to read `GET /`. The JSON
+response includes a Markdown `instructions` field covering authentication,
+app launches, screen observation, input, and output files. The response also
+includes desktop health and returns `503` with the guide when the display is
+unavailable.
 
 ## Endpoints
 
@@ -26,6 +34,7 @@ All JSON unless noted.
 
 | Method | Path | Body / Query | Returns |
 |---|---|---|---|
+| GET | `/` | — | Health fields and an `instructions` string |
 | GET | `/api/identity` | — | `{"name": "research"}` |
 | GET | `/api/health` | — | `{"ok": true, "display": ":99"}` · 503 when X is down |
 | POST | `/api/cmd` | `{"cmd", "timeoutMs"?}` | `{"exit", "stdout", "stderr"}` |
