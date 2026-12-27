@@ -8,8 +8,12 @@ import { parseArgs } from "node:util";
 
 const project = fileURLToPath(new URL(".", import.meta.url));
 const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
-const usage = `Usage: npx @10xdevs/desktop [new] --name <name> [options]
+const usage = `Usage:
+  npx @10xdevs/desktop [new] --name <name> [options]
+  npx @10xdevs/desktop ls
+  npx @10xdevs/desktop info <id>
 
+Create options:
   --token <token>     API bearer token (otherwise use DESKTOP_TOKEN or generate one)
   --cpus <count>      CPU limit (default: 2)
   --memory <size>     Memory limit (default: 3g)
@@ -18,7 +22,11 @@ const usage = `Usage: npx @10xdevs/desktop [new] --name <name> [options]
   --workspace <dir>   Host workspace (default: .desktop-workspaces/<name> in the current directory)
   --core              Use the smaller image without Chromium
   --build             Rebuild the desktop image before starting
-  --help              Show this help`;
+  --help, -h          Show this help`;
+
+const apiPort = "8095/tcp";
+const vncPort = "6080/tcp";
+const desktopFormat = `{"id":{{json .Id}},"name":{{json .Name}},"status":{{json .State.Status}},"entrypoint":{{json .Path}},"exposed":{{json .Config.ExposedPorts}},"ports":{{json .NetworkSettings.Ports}},"mounts":{{json .Mounts}}}`;
 
 function docker(args, { env = process.env, inherit = false } = {}) {
   const result = spawnSync("docker", args, {
@@ -45,31 +53,57 @@ function publish(port, target) {
   return `127.0.0.1:${port ?? ""}:${target}`;
 }
 
-function main() {
-  const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: {
-      name: { type: "string" },
-      token: { type: "string" },
-      cpus: { type: "string", default: "2" },
-      memory: { type: "string", default: "3g" },
-      "api-port": { type: "string" },
-      "vnc-port": { type: "string" },
-      workspace: { type: "string" },
-      core: { type: "boolean" },
-      build: { type: "boolean" },
-      help: { type: "boolean", short: "h" },
-    },
-  });
-  if (values.help || process.argv.length === 2) {
-    console.log(usage);
+function inspectDesktops(ids) {
+  const result = docker(["container", "inspect", "--format", desktopFormat, ...ids]);
+  const output = requireSuccess(result, "Desktop inspection");
+  // Match the shared image configuration used by both the launcher and Compose.
+  return output.split(/\r?\n/).map(line => JSON.parse(line)).filter(desktop =>
+    desktop.entrypoint === "/usr/local/bin/entrypoint.sh" &&
+    Object.hasOwn(desktop.exposed ?? {}, apiPort) &&
+    Object.hasOwn(desktop.exposed ?? {}, vncPort)
+  );
+}
+
+function listDesktops() {
+  const ids = requireSuccess(docker([
+    "container", "ls", "--quiet", "--no-trunc", "--filter", "status=running", "--filter", `expose=${vncPort}`,
+  ]), "Desktop listing");
+  const desktops = ids ? inspectDesktops(ids.split(/\s+/)).filter(desktop => desktop.status === "running") : [];
+  if (desktops.length === 0) {
+    console.log("No running desktops.");
     return;
   }
-  if (positionals.length > 1 || (positionals.length === 1 && positionals[0] !== "new")) {
-    throw new Error("Expected 'new' or options. Run with --help for usage.");
+  console.log("ID\t\tNAME");
+  for (const desktop of desktops) {
+    console.log(`${desktop.id.slice(0, 12)}\t${desktop.name.slice(1)}`);
   }
+}
 
-  const { name, cpus, memory } = values;
+function printEndpoint(label, bindings, suffix = "") {
+  const urls = (bindings ?? []).map(({ HostIp, HostPort }) => {
+    const host = HostIp === "0.0.0.0" ? "127.0.0.1" : HostIp;
+    const address = host.includes(":") ? `[${host === "::" ? "::1" : host}]` : host;
+    return `http://${address}:${HostPort}${suffix}`;
+  });
+  console.log(`${label}: ${urls.join(", ") || "not published"}`);
+}
+
+function showDesktop(id) {
+  if (!/^[a-f0-9]{1,64}$/.test(id)) throw new Error("Expected a Docker container ID. Run 'ls' to see desktop IDs.");
+  const [desktop] = inspectDesktops([id]);
+  if (!desktop || !desktop.id.startsWith(id)) throw new Error(`No desktop found with ID ${id}`);
+
+  console.log(`ID: ${desktop.id}`);
+  console.log(`Name: ${desktop.name.slice(1)}`);
+  console.log(`Status: ${desktop.status}`);
+  printEndpoint("API", desktop.ports?.[apiPort]);
+  printEndpoint("noVNC", desktop.ports?.[vncPort], "/vnc.html");
+  const workspace = desktop.mounts?.find(mount => mount.Destination === "/workspace");
+  if (workspace) console.log(`Workspace: ${workspace.Source}`);
+}
+
+function createDesktop(values) {
+  const { name, cpus = "2", memory = "3g" } = values;
   if (!name || !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(name)) {
     throw new Error("--name must start with a lowercase letter or digit and use up to 63 lowercase letters, digits, underscores or hyphens");
   }
@@ -83,8 +117,8 @@ function main() {
   const token = suppliedToken ?? randomBytes(32).toString("hex");
   if (!/^[A-Za-z0-9._~+/-]+=*$/.test(token)) throw new Error("--token must be a valid bearer token");
 
-  const apiPort = publish(values["api-port"], 8095);
-  const vncPort = publish(values["vnc-port"], 6080);
+  const apiBinding = publish(values["api-port"], 8095);
+  const vncBinding = publish(values["vnc-port"], 6080);
   const container = `desktop-${name}`;
   const target = values.core ? "core" : "desktop";
   const image = `create-desktop:${version}${values.core ? "-core" : ""}`;
@@ -104,7 +138,7 @@ function main() {
   const id = requireSuccess(docker([
     "create", "--name", container, "--init", "--restart", "unless-stopped",
     "--cpus", cpus, "--memory", memory,
-    "--publish", apiPort, "--publish", vncPort,
+    "--publish", apiBinding, "--publish", vncBinding,
     "--volume", `${workspace}:/workspace`,
     "--env", `DESKTOP_NAME=${name}`, "--env", "DESKTOP_TOKEN", "--env", "DESKTOP_VNC_PASSWORD", image,
   ], { env: { ...process.env, DESKTOP_TOKEN: token, DESKTOP_VNC_PASSWORD: vncPassword } }), "Desktop creation");
@@ -114,7 +148,7 @@ function main() {
     requireSuccess(docker(["start", id]), "Desktop start");
     const bindings = requireSuccess(docker(["container", "inspect", "--format", "{{json .NetworkSettings.Ports}}", id]), "Port lookup");
     ports = JSON.parse(bindings);
-    if (!ports?.["8095/tcp"]?.[0]?.HostPort || !ports?.["6080/tcp"]?.[0]?.HostPort) {
+    if (!ports?.[apiPort]?.[0]?.HostPort || !ports?.[vncPort]?.[0]?.HostPort) {
       throw new Error(`Docker did not report both published ports for ${container}`);
     }
   } catch (err) {
@@ -124,12 +158,46 @@ function main() {
   }
 
   console.log(`Started ${name} (${container})`);
-  console.log(`API: http://127.0.0.1:${ports["8095/tcp"][0].HostPort}`);
+  console.log(`ID: ${id}`);
+  printEndpoint("API", ports[apiPort]);
   if (suppliedToken === undefined) console.log(`API token: ${token}`);
-  console.log(`noVNC: http://127.0.0.1:${ports["6080/tcp"][0].HostPort}/vnc.html`);
+  printEndpoint("noVNC", ports[vncPort], "/vnc.html");
   console.log(`noVNC password: ${vncPassword}`);
   console.log(`Workspace: ${workspace}`);
   console.log(`Check readiness: docker ps --filter name=${container}`);
+}
+
+function main() {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+      name: { type: "string" },
+      token: { type: "string" },
+      cpus: { type: "string" },
+      memory: { type: "string" },
+      "api-port": { type: "string" },
+      "vnc-port": { type: "string" },
+      workspace: { type: "string" },
+      core: { type: "boolean" },
+      build: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help || process.argv.length === 2) {
+    console.log(usage);
+    return;
+  }
+
+  const [command = "new", ...args] = positionals;
+  if (command === "new" && args.length === 0) {
+    createDesktop(values);
+  } else if (command === "ls" && args.length === 0 && Object.keys(values).length === 0) {
+    listDesktops();
+  } else if (command === "info" && args.length === 1 && Object.keys(values).length === 0) {
+    showDesktop(args[0]);
+  } else {
+    throw new Error("Expected 'new --name <name>', 'ls', or 'info <id>'. Run with --help for usage.");
+  }
 }
 
 try {

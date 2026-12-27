@@ -9,12 +9,13 @@ and an HTTP daemon that lets agents operate the whole desktop.
 Install and start Docker, install Node.js 20 or newer, then run:
 
 ```sh
-npx @10xdevs/desktop --name research --cpus 2 --memory 3g
-npx @10xdevs/desktop --name coding --core
+npx @10xdevs/desktop new --name research --cpus 2 --memory 3g
+npx @10xdevs/desktop new --name coding --core
 ```
 
-The launcher builds the image on first use. It prints each desktop's API URL,
-bearer token, noVNC URL, and separate viewer password. Once the container is
+The launcher builds the image on first use and starts each desktop in the
+background. It prints the container ID, API URL, generated bearer token, noVNC
+URL, and separate viewer password. Once the container is
 healthy in `docker ps`, open the printed noVNC URL and enter its password.
 Use the desktop's **Apps** menu to open a terminal, workspace, or browser.
 The default image includes Chromium. Use `--core` for tasks that only need
@@ -25,6 +26,10 @@ Each desktop has its own ports, configurable CPU and memory limits, and a
 workspace at `.desktop-workspaces/<name>` in your current directory mounted as `/workspace`. Stop and
 start desktops independently with Docker. Removing a container keeps its
 workspace on the host.
+
+Use `npx @10xdevs/desktop ls` to see running desktops and their container IDs.
+Use `npx @10xdevs/desktop info <id>` to look up a desktop's status, published
+API and noVNC URLs, and workspace.
 
 See the [Docker guide](docs/content/docs/docker.md#run-multiple-computers) for fixed
 ports, workspace settings, and lifecycle commands.

@@ -79,11 +79,12 @@ its configuration changes; files in the mounted workspace persist.
 Run the launcher with Docker running and Node.js 20 or newer.
 
 ```sh
-npx @10xdevs/desktop --name research --api-port 8095 --cpus 2 --memory 3g
-npx @10xdevs/desktop --name coding --api-port 8096 --cpus 1.5 --memory 4g
+npx @10xdevs/desktop new --name research --api-port 8095 --cpus 2 --memory 3g
+npx @10xdevs/desktop new --name coding --api-port 8096 --cpus 1.5 --memory 4g
 ```
 
-Docker assigns free localhost ports when you omit `--api-port` or `--vnc-port`.
+Each desktop keeps running in the background after `new` exits. Docker assigns
+free localhost ports when you omit `--api-port` or `--vnc-port`.
 Pass `--core` for tasks that do not need Chromium. The launcher builds the
 selected image on first use and reuses it for later launches.
 Add `--build` after changing the image or daemon. Each desktop gets a bind-mounted
@@ -94,6 +95,10 @@ package installation and other administrative work can run directly.
 Use the API token printed at launch, or provide a different token per desktop via
 `--token` or `DESKTOP_TOKEN`. Open the printed noVNC URL and enter the separate
 viewer password. The SDK connects using the published API port and token.
+
+Run `npx @10xdevs/desktop ls` to find a running desktop's container ID. Run
+`npx @10xdevs/desktop info <id>` with its short or full ID to find its status,
+published API and noVNC URLs, and workspace.
 
 ```ts
 import { Desktop } from "computer-use-sdk";
