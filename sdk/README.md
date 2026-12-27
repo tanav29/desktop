@@ -50,7 +50,7 @@ await desktop.cmd("whoami");
 import { computer } from "computer-use-sdk";
 
 // 1. cmd — anything inside the computer (bash -c). The escape hatch.
-await computer.cmd("pgrep -f xfce4-session");
+await computer.cmd("pgrep -x jwm");
 await computer.exec("ls -la /workspace"); // structured {exit, stdout, stderr}
 
 // 2. create / spawn — launch a detached, uniquely-titled app

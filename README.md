@@ -1,10 +1,8 @@
 # Desktop
 
 Run multiple Linux desktops on your machine or self-host them on a server you
-control. Each desktop is a Docker container with XFCE, Chromium, a noVNC viewer,
+control. Each desktop is a Docker container with a JWM desktop, a noVNC viewer,
 and an HTTP daemon that lets agents operate the whole desktop.
-
-<img width="1681" height="1031" alt="An XFCE desktop running in Desktop" src="https://github.com/user-attachments/assets/a7186eb8-fce0-4fb5-9ab9-87c14832f80c" />
 
 ## Start two local desktops
 
@@ -14,12 +12,16 @@ Install Docker and Node.js 20 or newer, then run:
 git clone https://github.com/tanav29/desktop.git
 cd desktop
 node desktop-cli.mjs new --name research --cpus 2 --memory 3g
-node desktop-cli.mjs new --name coding --cpus 1.5 --memory 4g
+node desktop-cli.mjs new --name coding --core
 ```
 
 The launcher builds the image on first use. It prints each desktop's API URL,
 bearer token, noVNC URL, and separate viewer password. Once the container is
 healthy in `docker ps`, open the printed noVNC URL and enter its password.
+Use the desktop's **Apps** menu to open a terminal, workspace, or browser.
+The default image includes Chromium. Use `--core` for tasks that only need
+the desktop and agent tools. With Compose, set `DESKTOP_TARGET=core` in `.env`.
+Pass `--build` when creating a desktop to refresh an existing local image.
 
 Each desktop has its own ports, configurable CPU and memory limits, and a
 workspace at `.desktop-workspaces/<name>` mounted as `/workspace`. Stop and

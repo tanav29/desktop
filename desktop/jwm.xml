@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<JWM>
+    <RootMenu onroot="3">
+        <Program label="Terminal">xterm</Program>
+        <Program label="Workspace">pcmanfm /workspace</Program>
+        <Include>/etc/jwm/desktop-browser.xml</Include>
+    </RootMenu>
+
+    <Tray x="0" y="0" height="36">
+        <TrayButton label="Apps">root:3</TrayButton>
+        <TaskList maxwidth="260"/>
+        <TrayButton label="Show desktop">showdesktop</TrayButton>
+    </Tray>
+
+    <Desktops width="1" height="1">
+        <Background type="solid">#151c27</Background>
+    </Desktops>
+    <WindowStyle decorations="flat">
+        <Font>DejaVu Sans-10</Font>
+        <Width>2</Width>
+        <Height>26</Height>
+        <Foreground>#b8c4d4</Foreground>
+        <Background>#242f3f</Background>
+        <Active>
+            <Foreground>#f0f6ff</Foreground>
+            <Background>#315375</Background>
+        </Active>
+    </WindowStyle>
+    <TrayStyle decorations="flat">
+        <Font>DejaVu Sans-10</Font>
+        <Foreground>#edf3fa</Foreground>
+        <Background>#202a38</Background>
+    </TrayStyle>
+    <MenuStyle decorations="flat">
+        <Font>DejaVu Sans-10</Font>
+        <Foreground>#edf3fa</Foreground>
+        <Background>#202a38</Background>
+        <Active>
+            <Foreground>#ffffff</Foreground>
+            <Background>#315375</Background>
+        </Active>
+    </MenuStyle>
+
+    <Key mask="A" key="Tab">nextstacked</Key>
+    <Key mask="A" key="F4">close</Key>
+    <Key mask="CA" key="t">exec:xterm</Key>
+    <Key mask="CA" key="e">exec:pcmanfm /workspace</Key>
+</JWM>

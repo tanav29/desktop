@@ -10,7 +10,7 @@ keyboard/mouse/window automation over plain CLI commands.
 
 | Piece | What it is | Where |
 |---|---|---|
-| Container | Debian 13 (trixie) + XFCE | Docker image `computer-desktop` |
+| Container | Debian 13 (trixie) + JWM | Docker image `computer-desktop` |
 | Display | Xvfb virtual X server on `:99` | inside container |
 | VNC | x11vnc on port `5900` | inside container (not exposed) |
 | noVNC | websockify + noVNC, **port `6080`** | exposed to host |
@@ -19,16 +19,16 @@ keyboard/mouse/window automation over plain CLI commands.
 | Desktop control | `xdotool` (X11 automation CLI) | inside container |
 | Clipboard | `xclip` (paste path — one write instead of N keystrokes) | inside container |
 | Screenshots | ImageMagick (`import` / `convert`) | inside container |
-| Browser | Chromium (Chrome-for-Testing build) at `/opt/chrome/chrome` | inside container |
+| Browser | Debian Chromium (default image) | inside container |
 | Working dir | `/workspace` (host folder `./workspace` mounted in) | host ↔ container |
 
 Files:
 
 ```
 computer/
-├── Dockerfile          # image definition (XFCE, tools, xdotool, Chromium, noVNC)
+├── Dockerfile          # image definition (JWM, tools, xdotool, Chromium, noVNC)
 ├── docker-compose.yml  # ports 6080 + 8095, /workspace volume, resource caps
-├── entrypoint.sh       # starts Xvfb → XFCE → x11vnc → websockify → daemon
+├── entrypoint.sh       # starts Xvfb → JWM → x11vnc → websockify → daemon
 ├── daemon/daemon.py    # HTTP control plane (see §2.0)
 ├── novnc/desktop.html  # full-bleed viewer, copied into /opt/novnc
 └── workspace/          # created on first run, persists between restarts
@@ -58,7 +58,7 @@ The desktop is reachable at <http://localhost:6080/vnc.html>.
 | Images | ImageMagick: `import` (screenshot), `convert` |
 | X11 control | `xdotool`, `xvfb`, `x11vnc` |
 | Clipboard | `xclip` |
-| Browser | Chromium via `/opt/chrome/chrome` (alias `chromium`) |
+| Browser | Debian Chromium (default image) |
 
 No `node`/`npm` (kept out for size). If you need them later:
 
@@ -200,11 +200,10 @@ before/after xdotool actions.
 
 ```bash
 docker exec -d linux-desktop bash -c 'DISPLAY=:99 xterm -title Demo -e bash'
-docker exec -d linux-desktop bash -c 'DISPLAY=:99 /opt/chrome/chrome --no-sandbox --disable-dev-shm-usage --no-first-run https://example.com'
+docker exec -d linux-desktop bash -c 'chromium https://example.com'
 ```
 
-The Chromium desktop entry (XFCE menu) uses the same flags without the
-debugging port — the 9222/CDP surface has been removed.
+The Browser item in the Apps menu runs the same `chromium` wrapper.
 
 ### 3.2 Ephemeral SDK "worker" windows (parallel, disposable)
 
@@ -254,7 +253,7 @@ Minimum viable control plane for a desktop-automation SDK:
    batch that needs the window; don't sleep-and-hope from outside.
 6. **Health of the desktop itself** — `curl -sf http://localhost:8095/api/health`
    for the daemon, `curl -sf http://localhost:6080/vnc.html` for the viewer;
-   `docker exec linux-desktop pgrep -f xfce4-session` for the desktop.
+   `docker exec linux-desktop pgrep -x jwm` for the desktop.
 
 Failure modes to expect:
 
@@ -278,7 +277,7 @@ docker compose logs -f
 # desktop health
 curl -sI http://localhost:6080/vnc.html
 curl -s  http://localhost:8095/api/health
-docker exec linux-desktop pgrep -f xfce4-session
+docker exec linux-desktop pgrep -x jwm
 
 # daemon control plane
 curl -sX POST localhost:8095/api/actions -H 'content-type: application/json' \

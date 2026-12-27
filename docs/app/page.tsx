@@ -18,7 +18,7 @@ const features = [
   {
     icon: Monitor,
     title: "A full Linux desktop",
-    body: "Run XFCE and Chromium in Docker. Set CPU and memory limits for each desktop.",
+    body: "Run JWM and Chromium in Docker. Set CPU and memory limits for each desktop.",
     href: "/docs/image",
     link: "The computer image",
   },
@@ -61,7 +61,7 @@ const features = [
 
 const architecture = `Agent ── HTTP + bearer token ──> Daemon
                                     │
-                               XFCE on Xvfb
+                               JWM on Xvfb
                                     │
 Browser ── viewer password ──────> noVNC
 
@@ -163,7 +163,7 @@ export default function LandingPage() {
                 A daemon in every desktop
               </h2>
               <p className="mt-4 max-w-md text-pretty leading-7 text-muted-foreground">
-                Every container runs its own daemon and XFCE session. Point
+                Every container runs its own daemon and JWM session. Point
                 your agent at the printed API URL and have it read{" "}
                 <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[13px]">GET /</code>{" "}
                 for desktop control instructions.

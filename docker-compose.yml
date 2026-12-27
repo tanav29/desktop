@@ -1,6 +1,8 @@
 services:
   desktop:
-    build: .
+    build:
+      context: .
+      target: ${DESKTOP_TARGET:-desktop}
     ports:
       - "${DESKTOP_VNC_PORT:-6080}:6080"
       - "${DESKTOP_API_PORT:-8095}:8095"

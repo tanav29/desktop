@@ -52,7 +52,7 @@ Anything inside the computer, run as `bash -c`. Fails loudly (throws with exit
 code + stderr) on any non-zero exit.
 
 ```ts
-await computer.cmd("pgrep -f xfce4-session");                 // desktop health
+await computer.cmd("pgrep -x jwm");                 // desktop health
 await computer.cmd("xdotool getactivewindow getwindowname"); // what has focus
 ```
 
@@ -165,7 +165,7 @@ Xvfb has no hardware cursor, so this is the only way to know.
 ```ts
 import { computer } from "computer-use-sdk";
 
-await computer.cmd("pgrep -f xfce4-session");      // desktop is up
+await computer.cmd("pgrep -x jwm");      // desktop is up
 await computer.create("chromium https://example.com", { title: "web-1" });
 
 await computer.actions([

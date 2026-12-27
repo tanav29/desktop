@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const project = fileURLToPath(new URL(".", import.meta.url));
-const image = "desktop:local";
 const usage = `Usage: node desktop-cli.mjs new --name <name> [options]
 
   --token <token>     API bearer token (otherwise use DESKTOP_TOKEN or generate one)
@@ -16,6 +15,7 @@ const usage = `Usage: node desktop-cli.mjs new --name <name> [options]
   --api-port <port>   Host API port (default: Docker assigns one)
   --vnc-port <port>   Host noVNC port (default: Docker assigns one)
   --workspace <dir>   Host workspace (default: .desktop-workspaces/<name> in this checkout)
+  --core              Use the smaller image without Chromium
   --build             Rebuild the desktop image before starting
   --help              Show this help`;
 
@@ -55,6 +55,7 @@ function main() {
       "api-port": { type: "string" },
       "vnc-port": { type: "string" },
       workspace: { type: "string" },
+      core: { type: "boolean" },
       build: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
@@ -84,6 +85,8 @@ function main() {
   const apiPort = publish(values["api-port"], 8095);
   const vncPort = publish(values["vnc-port"], 6080);
   const container = `desktop-${name}`;
+  const target = values.core ? "core" : "desktop";
+  const image = values.core ? "desktop:core" : "desktop:local";
   const workspace = values.workspace === undefined
     ? path.join(project, ".desktop-workspaces", name)
     : path.resolve(values.workspace);
@@ -92,7 +95,7 @@ function main() {
     throw new Error(`A desktop container named ${container} already exists`);
   }
   if (values.build || docker(["image", "inspect", image]).status !== 0) {
-    requireSuccess(docker(["build", "--load", "--tag", image, "."], { inherit: true }), "Desktop image build");
+    requireSuccess(docker(["build", "--load", "--target", target, "--tag", image, "."], { inherit: true }), "Desktop image build");
   }
   mkdirSync(workspace, { recursive: true });
 

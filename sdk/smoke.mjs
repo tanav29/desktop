@@ -29,4 +29,4 @@ console.log("killed:", t);
 
 const p2 = await d.screenshot("sdk-after.png");
 console.log("shot2:", p2);
-console.log("health:", await d.cmd("pgrep -f xfce4-session || echo desktop-down"));
+console.log("health:", await d.cmd("pgrep -x jwm || echo desktop-down"));

@@ -49,6 +49,7 @@ import signal
 import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from shutil import which
 from urllib.parse import parse_qs, urlparse
 
 DISPLAY = os.environ.get("DISPLAY", ":99")
@@ -215,7 +216,7 @@ def note_click(x: int, y: int, button: int) -> None:
 def focused_now() -> str:
     """Title of the focused window, or "" when nothing is focused."""
     code, out, _ = capture_pipe(
-        ["bash", "-c", "xdotool getactivewindow getwindowname 2>/dev/null"], None, 5
+        ["xdotool", "getactivewindow", "getwindowname"], None, 5
     )
     if code != 0:
         return ""
@@ -572,11 +573,21 @@ def _kill_all(prefix: str = "", clean: bool = False) -> dict:
     }
 
 
+def _desktop_status() -> dict:
+    workers = list_workers()
+    return {
+        "version": VERSION,
+        "display": DISPLAY,
+        "resolution": RESOLUTION,
+        "uptime": round(time.time() - STARTED_AT, 1),
+        "workers": len(workers),
+        "workersAlive": sum(1 for worker in workers if worker["alive"]),
+    }
+
+
 def _system_info() -> dict:
     """Gather daemon system info (no secrets)."""
-    uptime = time.time() - STARTED_AT
-    workers = list_workers()
-    alive = sum(1 for w in workers if w["alive"])
+    status = _desktop_status()
     # disk
     disk_free = 0
     disk_total = 0
@@ -598,10 +609,6 @@ def _system_info() -> dict:
                     mem_avail = int(line.split()[1]) * 1024
     except Exception:
         pass
-    # resolution parsed
-    res = RESOLUTION
-    # display check without caching (fresh)
-    disp_ok = display_ok()
     # focused + pointer
     try:
         fx, fy = pointer_now()
@@ -609,14 +616,9 @@ def _system_info() -> dict:
     except Exception:
         fx, fy, focused = 0, 0, ""
     return {
-        "version": VERSION,
-        "display": DISPLAY,
-        "resolution": res,
-        "displayOk": disp_ok,
-        "uptime": round(uptime, 1),
+        **status,
+        "displayOk": display_ok(),
         "startedAt": STARTED_AT,
-        "workers": len(workers),
-        "workersAlive": alive,
         "workspace": WORKSPACE,
         "pid": os.getpid(),
         "pointer": [fx, fy],
@@ -842,7 +844,7 @@ ACTION_KINDS = (
 
 DESKTOP_INSTRUCTIONS = """Use the same API base URL. Send JSON POST bodies and `Authorization: Bearer <token>` if required.
 
-- Launch with `POST /api/create` and `{"command":"pcmanfm /workspace"}`. Use `xterm` for the terminal or `chromium <url>` for the browser.
+- Launch with `POST /api/create` and `{"command":"pcmanfm /workspace"}`. Use `xterm` for the terminal.
 - Observe with `GET /api/observe` (JPEG) or `GET /api/windows` (titles).
 - Interact with `POST /api/actions` and `{"actions":[{"do":"click","x":100,"y":200}]}`. Use `key` with `keys` (e.g. `ctrl+l`) or `paste` with `text`. Check `ok` and observe again.
 - Run shell commands with `POST /api/cmd` and `{"cmd":"ls /workspace"}`. Check `exit`. Save files in `/workspace`.
@@ -1144,19 +1146,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"name": DESKTOP_NAME})
         if route in ("/", "/api/health", "/health"):
             ok = display_ok()
-            info = _system_info()
-            # keep backward compat: always include ok + display, add extras
-            body = {
-                "ok": ok,
-                "display": DISPLAY,
-                "resolution": RESOLUTION,
-                "version": VERSION,
-                "uptime": info["uptime"],
-                "workers": info["workers"],
-                "workersAlive": info["workersAlive"],
-            }
+            body = {"ok": ok, **_desktop_status()}
             if route == "/":
                 body["instructions"] = DESKTOP_INSTRUCTIONS
+                if which("chromium"):
+                    body["instructions"] += "- Open web pages with `chromium <url>`. You can launch it with `POST /api/create`.\n"
             return self._json(200 if ok else 503, body)
         if route in ("/api/info", "/info"):
             info = _system_info()
@@ -1188,18 +1182,10 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/api/observe", "/observe"):
             quality = max(1, min(int((q.get("quality") or ["70"])[0]), 95))
             width = int((q.get("width") or ["0"])[0])
+            args = ["import", "-window", "root", "-display", DISPLAY]
             if width > 0:
-                script = (
-                    f"import -window root -display {DISPLAY} -quality {quality} jpg:- "
-                    f"| convert - -resize {width}x -quality {quality} jpg:-"
-                )
-                code, out, err = capture_pipe(["bash", "-c", script], None, 60)
-            else:
-                code, out, err = capture_pipe(
-                    ["import", "-window", "root", "-display", DISPLAY,
-                     "-quality", str(quality), "jpg:-"],
-                    None, 60,
-                )
+                args.extend(["-resize", f"{width}x"])
+            code, out, err = capture_pipe([*args, "-quality", str(quality), "jpg:-"])
             if code != 0 or not out:
                 note = err.decode("utf-8", "replace").strip() or "no frame"
                 return self._json(500, {"error": note[:500]})

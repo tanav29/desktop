@@ -12,7 +12,7 @@ over in your browser.
 
 | Component | What it does |
 | --- | --- |
-| [Desktop image](/docs/image) | Runs Debian, XFCE, Chromium, and desktop automation tools |
+| [Desktop image](/docs/image) | Runs Debian, JWM, Chromium, and desktop automation tools |
 | [Named launcher](/docs/docker#run-multiple-computers) | Creates desktops with independent workspaces, ports, credentials, and resource limits |
 | [HTTP daemon](/docs/daemon) | Runs shell commands, launches apps, controls keyboard and mouse, and captures screenshots and recordings |
 | [TypeScript SDK](/docs/sdk) | Calls the daemon from Node.js and supplies frames for vision models |

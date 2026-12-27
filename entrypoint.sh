@@ -40,11 +40,27 @@ if ! xdpyinfo -display "${DISPLAY}" >/dev/null 2>&1; then
     exit 1
 fi
 
-eval "$(dbus-launch --sh-syntax)"
+echo "[entrypoint] Starting JWM"
+jwm -f /etc/jwm/desktop.xml &
+JWM_PID=$!
 
-echo "[entrypoint] Starting XFCE session"
-xfce4-session &
-SESSION_PID=$!
+wm_ready() {
+    xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id #'
+}
+for _ in $(seq 1 100); do
+    if wm_ready; then
+        break
+    fi
+    if ! kill -0 "${JWM_PID}" 2>/dev/null; then
+        echo "[entrypoint] FATAL: JWM exited during startup" >&2
+        exit 1
+    fi
+    sleep 0.05
+done
+if ! wm_ready; then
+    echo "[entrypoint] FATAL: JWM did not register as the window manager" >&2
+    exit 1
+fi
 
 echo "[entrypoint] Starting x11vnc on 5900"
 vnc_auth=(-nopw)
@@ -73,14 +89,14 @@ DESKTOP_TOKEN="${api_token}" python3 /opt/daemon.py &
 API_PID=$!
 
 cleanup() {
-    kill "${API_PID}" "${WEBSOCKIFY_PID}" "${X11VNC_PID}" "${SESSION_PID}" "${XVFB_PID}" 2>/dev/null || true
+    kill "${API_PID}" "${WEBSOCKIFY_PID}" "${X11VNC_PID}" "${JWM_PID}" "${XVFB_PID}" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
 echo "[entrypoint] Ready at http://localhost:6080/vnc.html"
 
 while :; do
-    for entry in "Xvfb:${XVFB_PID}" "xfce4-session:${SESSION_PID}" \
+    for entry in "Xvfb:${XVFB_PID}" "JWM:${JWM_PID}" \
                  "x11vnc:${X11VNC_PID}" "noVNC:${WEBSOCKIFY_PID}" "api:${API_PID}"; do
         if ! kill -0 "${entry#*:}" 2>/dev/null; then
             echo "[entrypoint] ${entry%%:*} exited — shutting down for a clean restart" >&2

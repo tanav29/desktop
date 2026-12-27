@@ -1,6 +1,8 @@
 **
 !Dockerfile
 !entrypoint.sh
+!desktop/
+!desktop/jwm.xml
 !daemon/
 !daemon/daemon.py
 !novnc/

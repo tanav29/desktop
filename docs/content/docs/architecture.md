@@ -6,7 +6,7 @@ description: How each Docker desktop connects to agents, browsers, and its host 
 ```text
 Agent / TypeScript SDK ── HTTP ──> Daemon ──> Shell and desktop input
                                      │
-                                XFCE on Xvfb
+                                JWM on Xvfb
                                      │
 Browser <──────── noVNC <──────── x11vnc
 
@@ -15,7 +15,7 @@ Container /workspace <── bind mount ──> Host workspace
 
 ## One container per desktop
 
-Each container runs its own XFCE session, daemon, and noVNC viewer. The named
+Each container runs its own JWM session, daemon, and noVNC viewer. The named
 launcher gives each desktop a separate workspace and configurable CPU and
 memory caps. The desktop name is available at `GET /api/identity`. Clients
 connect to the published API address and use its bearer token.

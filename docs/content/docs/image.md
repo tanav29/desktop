@@ -3,27 +3,29 @@ title: The Computer Image
 description: What's inside the Docker image — desktop, tools, resources, and configuration.
 ---
 
-The repo's `Dockerfile` builds a Debian desktop with XFCE and Chromium.
+The repo's `Dockerfile` builds a Debian desktop with the JWM window manager.
 The named launcher and Docker Compose apply configurable limits to each
 container, defaulting to 2 CPUs and 3 GB of memory.
 
 The image builds Git in a separate stage and leaves the build toolchain and
-unneeded Scalar binary out of the final image. Chromium remains included for
-browser automation. Build it locally with `docker compose build`; Docker can
-reuse unchanged layers on subsequent builds.
+unneeded Scalar binary out of the final image. The default `desktop` target
+includes Chromium for browser automation. The `core` target provides the
+same desktop and API without Chromium. Select it with `--core` in the named
+launcher or set `DESKTOP_TARGET=core` in Compose's `.env` before building.
+Both targets default to `C.UTF-8` and omit non-English package messages.
 
 ## The desktop stack
 
 The entrypoint (`entrypoint.sh`) starts the pieces in order:
 
 ```
-Xvfb :99  →  XFCE session  →  x11vnc :5900  →  websockify/noVNC :6080  →  daemon :8095
+Xvfb :99  →  JWM  →  x11vnc :5900  →  websockify/noVNC :6080  →  daemon :8095
 ```
 
 | Piece | Role |
 |---|---|
 | **Xvfb** on `:99` | Virtual X server — no display hardware needed |
-| **XFCE** | Lightweight, fully normal desktop environment |
+| **JWM** | Window management, taskbar, and Apps menu |
 | **x11vnc** | Exposes the X display over VNC (container-internal) |
 | **websockify + noVNC** | Streams it to your browser at `http://localhost:6080/vnc.html` |
 | **daemon** | HTTP control plane on `:8095` — see [Daemon API](/docs/daemon) |
@@ -42,13 +44,15 @@ Everything an agent needs to do real work:
 | Images | ImageMagick — `import` (screenshots), `convert` |
 | X11 control | `xdotool`, xvfb, x11vnc |
 | Clipboard | `xclip` |
-| Browser | Debian Chromium, launched with the `chromium` wrapper |
+| Browser | Debian Chromium in the `desktop` target, launched with the `chromium` wrapper |
 
 Build tools are **not** preinstalled (kept out for size). Install on demand:
 
 ```bash
 apt-get install -y --no-install-recommends build-essential
 ```
+
+Install `x11-xserver-utils` on demand for tools such as `xrandr` or `xrdb`.
 
 No `node`/`npm` either. If a task needs them:
 
@@ -73,6 +77,7 @@ Set these in `docker-compose.yml` (or your shell env):
 |---|---|---|
 | `RESOLUTION` | `1600x900` | Virtual display geometry (set in Compose) |
 | `DESKTOP_NAME` | `default` | Name used to select the desktop |
+| `DESKTOP_TARGET` | `desktop` | Compose build target. Use `core` for the browser-free image |
 | `DESKTOP_TOKEN` | unset | API bearer token |
 | `DESKTOP_VNC_PASSWORD` | unset | Password for the noVNC viewer |
 | `DESKTOP_MEMORY_LIMIT` | `3g` | Maximum container memory |
@@ -97,7 +102,7 @@ Check health yourself:
 
 ```bash
 curl -sf http://localhost:8095/api/health   # {"ok": true} only when the X display answers
-docker compose exec desktop pgrep -f xfce4-session   # desktop process alive
+docker compose exec desktop pgrep -x jwm   # window manager alive
 ```
 
 More operational detail in [Docker setup](/docs/docker).

@@ -22,7 +22,7 @@ network or server.
 ```bash
 docker compose up -d --build   # build + start (first boot builds the image)
 docker compose down            # stop and remove container (image kept)
-docker compose logs -f         # watch the boot: Xvfb → XFCE → x11vnc → websockify → daemon
+docker compose logs -f         # watch the boot: Xvfb → JWM → x11vnc → websockify → daemon
 docker compose ps
 ```
 
@@ -52,6 +52,7 @@ them in a `.env` file beside `docker-compose.yml` (see `.env.example`).
 | Variable | Default | Purpose |
 |---|---|---|
 | `DESKTOP_NAME` | `default` | Name reported to the agent; use a unique name per desktop |
+| `DESKTOP_TARGET` | `desktop` | Image target. Set `core` to omit Chromium |
 | `DESKTOP_TOKEN` | unset | Require a bearer token for API access |
 | `DESKTOP_VNC_PASSWORD` | unset | noVNC password of eight characters (letters, digits, `+` or `-`) |
 | `DESKTOP_MEMORY_LIMIT` | `3g` | Maximum container memory, for example `4g` or `2048m` |
@@ -83,7 +84,8 @@ node desktop-cli.mjs new --name coding --api-port 8096 --cpus 1.5 --memory 4g
 ```
 
 Docker assigns free localhost ports when you omit `--api-port` or `--vnc-port`.
-The launcher builds the image on first use and reuses it for later launches.
+Pass `--core` for tasks that do not need Chromium. The launcher builds the
+selected image on first use and reuses it for later launches.
 Add `--build` after changing the image or daemon. Each desktop gets a bind-mounted
 workspace at `.desktop-workspaces/<name>` by default. Use `--workspace` to choose
 another host directory. Desktop commands run as root inside the container, so
@@ -123,7 +125,7 @@ Open the launcher's noVNC URLs to switch between desktops in your browser.
 ```bash
 curl -sf http://localhost:6080/vnc.html >/dev/null && echo viewer-ok
 curl -sf http://localhost:8095/api/health          # {"ok":true} only when X answers
-docker compose exec desktop pgrep -f xfce4-session   # desktop process alive
+docker compose exec desktop pgrep -x jwm   # desktop process alive
 ```
 
 The image healthcheck requires both the viewer page and the daemon health
@@ -134,5 +136,5 @@ page.
 
 - Chromium is the memory hog — raise `DESKTOP_MEMORY_LIMIT` if you see OOM kills.
 - Watch first boot with `docker compose logs -f`; you should see the chain
-  Xvfb → XFCE → x11vnc → websockify → daemon come up in order.
+  Xvfb → JWM → x11vnc → websockify → daemon come up in order.
 - For manual GUI poking via `docker exec`, remember `DISPLAY=:99`.

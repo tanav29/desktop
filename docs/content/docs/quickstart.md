@@ -25,7 +25,7 @@ docker ps --filter name=desktop-research
 ## Open the desktop
 
 Open the printed noVNC URL and enter the viewer password. You can see and
-interact with the same XFCE session your agent controls.
+interact with the same JWM session your agent controls.
 
 ## Connect your agent
 
