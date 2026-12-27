@@ -30,6 +30,8 @@ workspace on the host.
 Use `npx @10xdevs/desktop ls` to see running desktops and their container IDs.
 Use `npx @10xdevs/desktop info <id>` to look up a desktop's status, published
 API and noVNC URLs, and workspace.
+Use `npx @10xdevs/desktop kill <id>` to stop a desktop. Its container and
+workspace are kept, so you can restart it with `docker start <id>`.
 
 See the [Docker guide](docs/content/docs/docker.md#run-multiple-computers) for fixed
 ports, workspace settings, and lifecycle commands.

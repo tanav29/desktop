@@ -12,6 +12,9 @@ const usage = `Usage:
   npx @10xdevs/desktop [new] --name <name> [options]
   npx @10xdevs/desktop ls
   npx @10xdevs/desktop info <id>
+  npx @10xdevs/desktop kill <id>
+
+kill stops the desktop and keeps its container and workspace.
 
 Create options:
   --token <token>     API bearer token (otherwise use DESKTOP_TOKEN or generate one)
@@ -88,11 +91,15 @@ function printEndpoint(label, bindings, suffix = "") {
   console.log(`${label}: ${urls.join(", ") || "not published"}`);
 }
 
-function showDesktop(id) {
+function desktopById(id) {
   if (!/^[a-f0-9]{1,64}$/.test(id)) throw new Error("Expected a Docker container ID. Run 'ls' to see desktop IDs.");
   const [desktop] = inspectDesktops([id]);
   if (!desktop || !desktop.id.startsWith(id)) throw new Error(`No desktop found with ID ${id}`);
+  return desktop;
+}
 
+function showDesktop(id) {
+  const desktop = desktopById(id);
   console.log(`ID: ${desktop.id}`);
   console.log(`Name: ${desktop.name.slice(1)}`);
   console.log(`Status: ${desktop.status}`);
@@ -100,6 +107,12 @@ function showDesktop(id) {
   printEndpoint("noVNC", desktop.ports?.[vncPort], "/vnc.html");
   const workspace = desktop.mounts?.find(mount => mount.Destination === "/workspace");
   if (workspace) console.log(`Workspace: ${workspace.Source}`);
+}
+
+function stopDesktop(id) {
+  const desktop = desktopById(id);
+  requireSuccess(docker(["container", "stop", desktop.id]), "Desktop stop");
+  console.log(`Stopped ${desktop.name.slice(1)} (${desktop.id.slice(0, 12)})`);
 }
 
 function createDesktop(values) {
@@ -195,8 +208,10 @@ function main() {
     listDesktops();
   } else if (command === "info" && args.length === 1 && Object.keys(values).length === 0) {
     showDesktop(args[0]);
+  } else if (command === "kill" && args.length === 1 && Object.keys(values).length === 0) {
+    stopDesktop(args[0]);
   } else {
-    throw new Error("Expected 'new --name <name>', 'ls', or 'info <id>'. Run with --help for usage.");
+    throw new Error("Expected 'new --name <name>', 'ls', 'info <id>', or 'kill <id>'. Run with --help for usage.");
   }
 }
 

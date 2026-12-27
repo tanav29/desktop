@@ -100,6 +100,9 @@ Run `npx @10xdevs/desktop ls` to find a running desktop's container ID. Run
 `npx @10xdevs/desktop info <id>` with its short or full ID to find its status,
 published API and noVNC URLs, and workspace.
 
+Run `npx @10xdevs/desktop kill <id>` with the short or full ID to stop a
+desktop. You can restart the same container with `docker start <id>`.
+
 ```ts
 import { Desktop } from "computer-use-sdk";
 
