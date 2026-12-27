@@ -6,13 +6,11 @@ and an HTTP daemon that lets agents operate the whole desktop.
 
 ## Start two local desktops
 
-Install Docker and Node.js 20 or newer, then run:
+Install and start Docker, install Node.js 20 or newer, then run:
 
 ```sh
-git clone https://github.com/tanav29/desktop.git
-cd desktop
-node desktop-cli.mjs new --name research --cpus 2 --memory 3g
-node desktop-cli.mjs new --name coding --core
+npx @10xdevs/desktop --name research --cpus 2 --memory 3g
+npx @10xdevs/desktop --name coding --core
 ```
 
 The launcher builds the image on first use. It prints each desktop's API URL,
@@ -24,7 +22,7 @@ the desktop and agent tools. With Compose, set `DESKTOP_TARGET=core` in `.env`.
 Pass `--build` when creating a desktop to refresh an existing local image.
 
 Each desktop has its own ports, configurable CPU and memory limits, and a
-workspace at `.desktop-workspaces/<name>` mounted as `/workspace`. Stop and
+workspace at `.desktop-workspaces/<name>` in your current directory mounted as `/workspace`. Stop and
 start desktops independently with Docker. Removing a container keeps its
 workspace on the host.
 

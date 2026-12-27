@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const project = fileURLToPath(new URL(".", import.meta.url));
-const usage = `Usage: node desktop-cli.mjs new --name <name> [options]
+const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+const usage = `Usage: npx @10xdevs/desktop [new] --name <name> [options]
 
   --token <token>     API bearer token (otherwise use DESKTOP_TOKEN or generate one)
   --cpus <count>      CPU limit (default: 2)
   --memory <size>     Memory limit (default: 3g)
   --api-port <port>   Host API port (default: Docker assigns one)
   --vnc-port <port>   Host noVNC port (default: Docker assigns one)
-  --workspace <dir>   Host workspace (default: .desktop-workspaces/<name> in this checkout)
+  --workspace <dir>   Host workspace (default: .desktop-workspaces/<name> in the current directory)
   --core              Use the smaller image without Chromium
   --build             Rebuild the desktop image before starting
   --help              Show this help`;
@@ -64,8 +65,8 @@ function main() {
     console.log(usage);
     return;
   }
-  if (positionals.length !== 1 || positionals[0] !== "new") {
-    throw new Error("Expected 'new'. Run with --help for usage.");
+  if (positionals.length > 1 || (positionals.length === 1 && positionals[0] !== "new")) {
+    throw new Error("Expected 'new' or options. Run with --help for usage.");
   }
 
   const { name, cpus, memory } = values;
@@ -86,9 +87,9 @@ function main() {
   const vncPort = publish(values["vnc-port"], 6080);
   const container = `desktop-${name}`;
   const target = values.core ? "core" : "desktop";
-  const image = values.core ? "desktop:core" : "desktop:local";
+  const image = `create-desktop:${version}${values.core ? "-core" : ""}`;
   const workspace = values.workspace === undefined
-    ? path.join(project, ".desktop-workspaces", name)
+    ? path.resolve(".desktop-workspaces", name)
     : path.resolve(values.workspace);
 
   if (docker(["container", "inspect", "--format", "{{.Id}}", container]).status === 0) {

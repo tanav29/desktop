@@ -1,0 +1,26 @@
+{
+  "name": "@10xdevs/desktop",
+  "version": "0.1.0",
+  "description": "Create local containerized Linux desktops",
+  "type": "module",
+  "bin": "./desktop-cli.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "desktop-cli.mjs",
+    "Dockerfile",
+    ".dockerignore",
+    "entrypoint.sh",
+    "desktop/jwm.xml",
+    "daemon/daemon.py",
+    "novnc/desktop.html"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanav29/desktop.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

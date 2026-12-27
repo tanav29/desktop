@@ -76,18 +76,18 @@ its configuration changes; files in the mounted workspace persist.
 
 ## Run multiple computers
 
-Run the launcher from the checkout with Docker and Node.js 20 or newer.
+Run the launcher with Docker running and Node.js 20 or newer.
 
 ```sh
-node desktop-cli.mjs new --name research --api-port 8095 --cpus 2 --memory 3g
-node desktop-cli.mjs new --name coding --api-port 8096 --cpus 1.5 --memory 4g
+npx @10xdevs/desktop --name research --api-port 8095 --cpus 2 --memory 3g
+npx @10xdevs/desktop --name coding --api-port 8096 --cpus 1.5 --memory 4g
 ```
 
 Docker assigns free localhost ports when you omit `--api-port` or `--vnc-port`.
 Pass `--core` for tasks that do not need Chromium. The launcher builds the
 selected image on first use and reuses it for later launches.
 Add `--build` after changing the image or daemon. Each desktop gets a bind-mounted
-workspace at `.desktop-workspaces/<name>` by default. Use `--workspace` to choose
+workspace at `.desktop-workspaces/<name>` in the current directory by default. Use `--workspace` to choose
 another host directory. Desktop commands run as root inside the container, so
 package installation and other administrative work can run directly.
 
