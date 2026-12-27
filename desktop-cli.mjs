@@ -8,16 +8,26 @@ import { parseArgs } from "node:util";
 
 const project = fileURLToPath(new URL(".", import.meta.url));
 const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
-const usage = `Usage:
-  npx @10xdevs/desktop [new] --name <name> [options]
-  npx @10xdevs/desktop new --workspace <dir> [options]
-  npx @10xdevs/desktop ls
-  npx @10xdevs/desktop info <id>
-  npx @10xdevs/desktop kill <id>
+const usage = `Usage: npx @10xdevs/desktop <command> [options]
 
+Commands:
+  new                 Create and start a desktop
+  ls                  List running desktops
+  info <id>           Show a desktop's status and endpoints
+  kill <id>           Stop a desktop
+  skill               Print the desktop automation SKILL.md
+
+Examples:
+  npx @10xdevs/desktop new --name research
+  npx @10xdevs/desktop new --workspace <dir>
+  npx @10xdevs/desktop info <id>
+  npx @10xdevs/desktop skill > SKILL.md
+
+The new command may be omitted when passing creation options.
 kill stops the desktop and keeps its container and workspace.
 
 Create options:
+  --name <name>       Desktop name (required unless --workspace is used)
   --token <token>     API bearer token (otherwise use DESKTOP_TOKEN or generate one)
   --cpus <count>      CPU limit (default: 2)
   --memory <size>     Memory limit (default: 3g)
@@ -282,8 +292,10 @@ function main() {
     showDesktop(args[0]);
   } else if (command === "kill" && args.length === 1 && Object.keys(values).length === 0) {
     stopDesktop(args[0]);
+  } else if (command === "skill" && args.length === 0 && Object.keys(values).length === 0) {
+    process.stdout.write(readFileSync(new URL("./SKILL.md", import.meta.url), "utf8"));
   } else {
-    throw new Error("Expected 'new', 'ls', 'info <id>', or 'kill <id>'. Run with --help for usage.");
+    throw new Error("Expected 'new', 'ls', 'info <id>', 'kill <id>', or 'skill'. Run with --help for usage.");
   }
 }
 

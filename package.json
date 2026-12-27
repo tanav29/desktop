@@ -9,6 +9,7 @@
   },
   "files": [
     "desktop-cli.mjs",
+    "SKILL.md",
     "Dockerfile",
     ".dockerignore",
     "entrypoint.sh",

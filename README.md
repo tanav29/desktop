@@ -42,6 +42,10 @@ API and noVNC URLs, and workspace.
 Use `npx @10xdevs/desktop kill <id>` to stop a desktop. Its container and
 workspace are kept, so you can restart it with `docker start <id>`.
 
+Run `npx @10xdevs/desktop` for the command overview. To give an agent a
+standalone skill for managing and controlling multiple desktops, save the
+CLI's skill output with `npx @10xdevs/desktop skill > SKILL.md`.
+
 See the [Docker guide](docs/content/docs/docker.md#run-multiple-computers) for fixed
 ports, workspace settings, and lifecycle commands.
 
