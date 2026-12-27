@@ -30,6 +30,8 @@ Endpoints (JSON unless noted):
   POST /api/record/build   {"sessionId"}            -> {"ok","url","path","bytes","frames"} or {"ok":false,"reason"}
   GET  /api/record?sessionId=xxx                    -> same as build (status)
   POST /api/share {"what":"screenshot"|"recording","sessionId"?,"label"?} -> {"ok","media":...,"note"}
+  GET  /api/media/recordings/{sessionId}/session.gif -> image/gif bytes
+  GET  /api/media/shots/{name}                     -> image/png bytes
 
 /api/actions runs a whole input sequence in one round-trip, which is the point:
 a caller driving this over the network pays one HTTP hop per *task* instead of
@@ -49,7 +51,8 @@ import signal
 import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from shutil import which
+from pathlib import Path
+from shutil import copyfileobj, which
 from urllib.parse import parse_qs, urlparse
 
 DISPLAY = os.environ.get("DISPLAY", ":99")
@@ -704,7 +707,7 @@ def safe_session_id(sid) -> str:
     if not SESSION_ID_RE.fullmatch(sid):
         return ""
     # no path traversal
-    if "/" in sid or "\\" in sid or ".." in sid:
+    if sid == "." or ".." in sid:
         return ""
     return sid
 
@@ -715,6 +718,25 @@ def frame_filename(index: int) -> str:
 
 def recording_dir(session_id: str) -> str:
     return f"{RECORDINGS_DIR}/{session_id}"
+
+
+def media_file(route: str) -> tuple[Path, str] | None:
+    recording = re.fullmatch(r"/api/media/recordings/([^/]+)/session\.gif", route)
+    shot = re.fullmatch(r"/api/media/shots/(shot-[0-9]+\.png)", route)
+    if recording and safe_session_id(recording[1]) == recording[1]:
+        path = Path(recording_dir(recording[1])) / "session.gif"
+        ctype = "image/gif"
+    elif shot:
+        path = Path(SHOTS_DIR) / shot[1]
+        ctype = "image/png"
+    else:
+        return None
+
+    workspace = Path(WORKSPACE)
+    candidate = workspace.resolve() / path.relative_to(workspace)
+    if candidate.resolve() == candidate and candidate.is_file():
+        return candidate, ctype
+    return None
 
 
 def count_frames(session_id: str) -> int:
@@ -978,15 +1000,18 @@ def run_action(action: dict, deadline: float):
         #  * xclip forks and stays alive to own the selection, so its stdout and
         #    stderr must be detached — otherwise it holds the pipe open, we never
         #    see EOF, and the step dies on the timeout instead of returning.
-        #  * terminals bind paste to ctrl+shift+v; ctrl+v is a no-op there. Read
-        #    the focused window's process name to pick the right combo, so the
-        #    caller doesn't have to care which kind of window it is. (xdotool
-        #    3.20160805 has no getwindowclassname, hence the /proc route.)
+        #  * xterm's Shift+Insert reads PRIMARY. Other terminals use the
+        #    clipboard with Ctrl+Shift+V, and most GUI apps use Ctrl+V.
         return shell(
-            'printf %s "$TEXT" | xclip -selection clipboard >/dev/null 2>&1 || exit 1; '
             'pid=$(xdotool getactivewindow getwindowpid 2>/dev/null); '
             'comm=$(cat "/proc/$pid/comm" 2>/dev/null); '
-            'case "$comm" in *term*) combo=ctrl+shift+v ;; *) combo=ctrl+v ;; esac; '
+            'selection=clipboard; '
+            'case "$comm" in '
+            'xterm) selection=primary; combo=shift+Insert ;; '
+            '*term*) combo=ctrl+shift+v ;; '
+            '*) combo=ctrl+v ;; '
+            'esac; '
+            'printf %s "$TEXT" | xclip -selection "$selection" >/dev/null 2>&1 || exit 1; '
             'xdotool key --clearmodifiers "$combo"',
             {"TEXT": text},
         )
@@ -1069,10 +1094,10 @@ class Handler(BaseHTTPRequestHandler):
     def _route(self) -> str:
         return urlparse(self.path).path.rstrip("/") or "/"
 
-    def _send(self, code: int, body: bytes = b"", ctype: str = "application/json") -> None:
+    def _send_headers(self, code: int, ctype: str, size: int) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(size))
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
@@ -1080,8 +1105,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("WWW-Authenticate", "Bearer")
             self.send_header("Connection", "close")
         self.end_headers()
+
+    def _send(self, code: int, body: bytes = b"", ctype: str = "application/json") -> None:
+        self._send_headers(code, ctype, len(body))
         if body:
             self.wfile.write(body)
+
+    def _send_file(self, path: Path, ctype: str) -> None:
+        try:
+            source = path.open("rb")
+        except FileNotFoundError:
+            return self._json(404, {"error": "not found"})
+        with source:
+            self._send_headers(200, ctype, os.fstat(source.fileno()).st_size)
+            copyfileobj(source, self.wfile)
 
     def _json(self, code: int, obj) -> None:
         self._send(code, json.dumps(obj).encode("utf-8"))
@@ -1204,6 +1241,10 @@ class Handler(BaseHTTPRequestHandler):
             res = build_recording(sid)
             # build_recording returns ok:false when no frames — still 200 with reason
             return self._json(200, res)
+        if route.startswith("/api/media/"):
+            media = media_file(route)
+            if media:
+                return self._send_file(*media)
         self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:

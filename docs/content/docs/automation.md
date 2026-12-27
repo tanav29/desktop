@@ -54,8 +54,8 @@ Notable key names: `Return`, `Tab`, `Escape`, `BackSpace`, `Delete`,
 `Left/Right/Up/Down`, `Home`, `End`, `Page_Up/Page_Down`, `F1`–`F12`,
 `Super_L`. Modifiers combine with `+`: `ctrl+shift+t`.
 
-Prefer **paste** over `type` for anything long — clipboard plus one `ctrl+v`
-is length-independent.
+Prefer **paste** over `type` for long text. The daemon loads the text into an
+X11 selection and sends the focused app's paste shortcut.
 
 ## Mouse
 

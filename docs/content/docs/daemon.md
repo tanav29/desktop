@@ -52,6 +52,18 @@ All JSON unless noted.
 | POST | `/api/screenshot` | `{"name"?}` | `{"path", "exit", "stdout", "stderr"}` |
 | GET | `/api/observe` | `?width=&quality=` | `image/jpeg` bytes |
 | GET | `/api/pointer` | — | `{"x", "y", "click": {"x","y","button","at"}}` |
+| POST | `/api/record/capture` | `{"sessionId", "quality"?}` | Captures a frame for a recording |
+| POST | `/api/record/build` | `{"sessionId"}` | Builds a GIF and returns its API-relative URL |
+| POST | `/api/share` | `{"what", "sessionId"?, "label"?}` | Returns a screenshot or recording URL in `media.url` |
+| GET | `/api/media/recordings/<sessionId>/session.gif` | — | `image/gif` bytes |
+| GET | `/api/media/shots/<name>` | — | `image/png` bytes |
+
+Download returned media URLs from the desktop API with the same bearer token
+when authentication is enabled.
+
+For direct calls to `POST /api/create`, `title` identifies the worker. Set the
+app's window title in its command when you plan to wait for or focus it, for
+example `xterm -title demo`. The TypeScript SDK adds this flag for xterm.
 
 ## `POST /api/actions`
 
@@ -86,7 +98,7 @@ curl -sS http://127.0.0.1:8095/api/actions \
 | `scroll` | `dir: up\|down, amount=3` | Wheel buttons 4/5 |
 | `type` | `text, delayMs=12` | Real keystrokes |
 | `key` | `keys, count=1` | xdotool key syntax (`ctrl+shift+t`) |
-| `paste` | `text` | Clipboard + `ctrl+v`; length-independent |
+| `paste` | `text` | Uses the focused app's paste shortcut, including Shift+Insert in xterm |
 | `focus` | `window` | search → `windowactivate --sync` |
 | `wait` | `ms` | Sleep between steps |
 | `wait_for` | `window, timeoutMs=15000` | Polls in-container — no round-trips |
