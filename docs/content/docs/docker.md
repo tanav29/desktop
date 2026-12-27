@@ -88,9 +88,21 @@ free localhost ports when you omit `--api-port` or `--vnc-port`.
 Pass `--core` for tasks that do not need Chromium. The launcher builds the
 selected image on first use and reuses it for later launches.
 Add `--build` after changing the image or daemon. Each desktop gets a bind-mounted
-workspace at `.desktop-workspaces/<name>` in the current directory by default. Use `--workspace` to choose
-another host directory. Desktop commands run as root inside the container, so
-package installation and other administrative work can run directly.
+workspace at `.desktop-workspaces/<name>` in the current directory by default.
+Desktop commands run as root inside the container, so package installation and
+other administrative work can run directly.
+
+```sh
+npx @10xdevs/desktop new --workspace ./repo
+```
+
+`--workspace` copies the source directory's contents, including dotfiles, into
+the desktop's workspace. It skips the launcher's `.desktop-workspaces` directory
+if it falls inside the source. The CLI generates a name from the source folder
+unless you pass `--name`. Changes made in `/workspace` stay in the copy.
+
+Use `--name <name> --bind-workspace <dir>` for a direct mount. Edits to that
+workspace are reflected in the mounted host directory.
 
 Use the API token printed at launch, or provide a different token per desktop via
 `--token` or `DESKTOP_TOKEN`. Open the printed noVNC URL and enter the separate

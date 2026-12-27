@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,6 +10,7 @@ const project = fileURLToPath(new URL(".", import.meta.url));
 const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const usage = `Usage:
   npx @10xdevs/desktop [new] --name <name> [options]
+  npx @10xdevs/desktop new --workspace <dir> [options]
   npx @10xdevs/desktop ls
   npx @10xdevs/desktop info <id>
   npx @10xdevs/desktop kill <id>
@@ -22,7 +23,9 @@ Create options:
   --memory <size>     Memory limit (default: 3g)
   --api-port <port>   Host API port (default: Docker assigns one)
   --vnc-port <port>   Host noVNC port (default: Docker assigns one)
-  --workspace <dir>   Host workspace (default: .desktop-workspaces/<name> in the current directory)
+  --workspace <dir>   Copy a host directory into a new desktop workspace
+  --bind-workspace <dir>
+                      Mount a host directory directly as the workspace
   --core              Use the smaller image without Chromium
   --build             Rebuild the desktop image before starting
   --help, -h          Show this help`;
@@ -115,8 +118,72 @@ function stopDesktop(id) {
   console.log(`Stopped ${desktop.name.slice(1)} (${desktop.id.slice(0, 12)})`);
 }
 
+function workspaceSource(directory) {
+  if (directory === "") throw new Error("--workspace needs a directory");
+  const source = realpathSync(directory);
+  if (!statSync(source).isDirectory()) throw new Error(`Workspace source is not a directory: ${directory}`);
+  return source;
+}
+
+function copyWorkspaceContents(source, destination, workspaceRoot) {
+  for (const entry of readdirSync(source)) {
+    const from = path.join(source, entry);
+    const to = path.join(destination, entry);
+    const relative = path.relative(from, workspaceRoot);
+    if (relative === "") continue;
+
+    // Descend past any ancestors of the workspace root so we can skip the root itself.
+    if (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+      mkdirSync(to);
+      copyWorkspaceContents(from, to, workspaceRoot);
+    } else {
+      cpSync(from, to, { recursive: true, verbatimSymlinks: true, force: false, errorOnExist: true });
+    }
+  }
+}
+
+function createWorkspaceCopy(source, workspace) {
+  const name = path.basename(workspace);
+  const root = path.dirname(workspace);
+  mkdirSync(root, { recursive: true });
+  const workspaceRoot = realpathSync(root);
+  if (path.relative(source, workspaceRoot) === "") {
+    throw new Error("Choose a source directory other than the .desktop-workspaces root");
+  }
+
+  const destination = path.join(workspaceRoot, name);
+  try {
+    mkdirSync(destination);
+  } catch (err) {
+    if (err.code !== "EEXIST") throw err;
+    throw new Error(`Workspace already exists at ${destination}. Use a different --name for a new copy.`);
+  }
+  try {
+    copyWorkspaceContents(source, destination, workspaceRoot);
+  } catch (err) {
+    try {
+      if (path.relative(workspaceRoot, realpathSync(destination)) === name) {
+        rmSync(destination, { recursive: true, force: true });
+      }
+    } catch (cleanupError) {
+      console.error(`Could not clean up incomplete workspace ${destination}: ${cleanupError.message}`);
+    }
+    throw err;
+  }
+}
+
 function createDesktop(values) {
-  const { name, cpus = "2", memory = "3g" } = values;
+  if (values.workspace !== undefined && values["bind-workspace"] !== undefined) {
+    throw new Error("Choose either --workspace or --bind-workspace");
+  }
+  const source = values.workspace === undefined ? undefined : workspaceSource(values.workspace);
+  const { cpus = "2", memory = "3g" } = values;
+  let name = values.name;
+  if (name === undefined && source) {
+    const basename = path.basename(source).toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 54);
+    name = `${basename || "workspace"}-${randomBytes(4).toString("hex")}`;
+  }
   if (!name || !/^[a-z0-9][a-z0-9_-]{0,62}$/.test(name)) {
     throw new Error("--name must start with a lowercase letter or digit and use up to 63 lowercase letters, digits, underscores or hyphens");
   }
@@ -135,9 +202,9 @@ function createDesktop(values) {
   const container = `desktop-${name}`;
   const target = values.core ? "core" : "desktop";
   const image = `create-desktop:${version}${values.core ? "-core" : ""}`;
-  const workspace = values.workspace === undefined
+  const workspace = values["bind-workspace"] === undefined
     ? path.resolve(".desktop-workspaces", name)
-    : path.resolve(values.workspace);
+    : path.resolve(values["bind-workspace"]);
 
   if (docker(["container", "inspect", "--format", "{{.Id}}", container]).status === 0) {
     throw new Error(`A desktop container named ${container} already exists`);
@@ -145,7 +212,11 @@ function createDesktop(values) {
   if (values.build || docker(["image", "inspect", image]).status !== 0) {
     requireSuccess(docker(["build", "--load", "--target", target, "--tag", image, "."], { inherit: true }), "Desktop image build");
   }
-  mkdirSync(workspace, { recursive: true });
+  if (source) {
+    createWorkspaceCopy(source, workspace);
+  } else {
+    mkdirSync(workspace, { recursive: true });
+  }
 
   const vncPassword = randomBytes(6).toString("base64").replaceAll("/", "-");
   const id = requireSuccess(docker([
@@ -191,6 +262,7 @@ function main() {
       "api-port": { type: "string" },
       "vnc-port": { type: "string" },
       workspace: { type: "string" },
+      "bind-workspace": { type: "string" },
       core: { type: "boolean" },
       build: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -211,7 +283,7 @@ function main() {
   } else if (command === "kill" && args.length === 1 && Object.keys(values).length === 0) {
     stopDesktop(args[0]);
   } else {
-    throw new Error("Expected 'new --name <name>', 'ls', 'info <id>', or 'kill <id>'. Run with --help for usage.");
+    throw new Error("Expected 'new', 'ls', 'info <id>', or 'kill <id>'. Run with --help for usage.");
   }
 }
 

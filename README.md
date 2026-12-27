@@ -23,9 +23,18 @@ the desktop and agent tools. With Compose, set `DESKTOP_TARGET=core` in `.env`.
 Pass `--build` when creating a desktop to refresh an existing local image.
 
 Each desktop has its own ports, configurable CPU and memory limits, and a
-workspace at `.desktop-workspaces/<name>` in your current directory mounted as `/workspace`. Stop and
-start desktops independently with Docker. Removing a container keeps its
-workspace on the host.
+workspace at `.desktop-workspaces/<name>` in your current directory mounted as
+`/workspace`. Removing a container keeps its workspace on the host.
+
+To start a desktop with a copy of a local repo, run:
+
+```sh
+npx @10xdevs/desktop new --workspace ./repo
+```
+
+The CLI generates a name from the source folder unless you pass `--name`.
+Files edited in the desktop are saved in its workspace copy. To mount an
+existing folder directly, use `--name <name> --bind-workspace <dir>`.
 
 Use `npx @10xdevs/desktop ls` to see running desktops and their container IDs.
 Use `npx @10xdevs/desktop info <id>` to look up a desktop's status, published
