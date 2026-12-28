@@ -3,12 +3,7 @@
 import * as React from "react";
 import { Check, Copy } from "lucide-react";
 
-const commands = [
-  "git clone https://github.com/tanav29/desktop.git",
-  "cd desktop",
-  "node desktop-cli.mjs new --name research",
-  "node desktop-cli.mjs new --name coding",
-];
+const commands = ["npx @10xdevs/desktop new --name research"];
 
 export function HeroTerminal() {
   const [copied, setCopied] = React.useState(false);

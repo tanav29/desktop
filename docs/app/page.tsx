@@ -121,7 +121,7 @@ export default function LandingPage() {
             <HeroTerminal />
 
             <p className="mt-6 text-sm text-muted-foreground">
-              Run these commands with Docker and Node.js 20 or newer.
+              Requires Docker and Node.js 20 or newer.
             </p>
           </div>
         </section>
@@ -228,7 +228,7 @@ export default function LandingPage() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button variant="outline" asChild>
-                  <Link href="/docs/quickstart#connect-your-agent">
+                  <Link href="/docs/sdk">
                     Connect with the SDK
                     <ArrowRight data-icon="inline-end" />
                   </Link>

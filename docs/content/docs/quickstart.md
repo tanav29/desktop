@@ -5,13 +5,10 @@ description: Launch named Linux desktops, open noVNC, and give an agent access t
 
 ## Launch a named desktop
 
-Install [Docker](https://docs.docker.com/get-docker/) and Node.js 20 or newer.
-Run these commands in your terminal:
+With [Docker](https://docs.docker.com/get-docker/) running and Node.js 20 or newer available, run:
 
 ```sh
-git clone https://github.com/tanav29/desktop.git
-cd desktop
-node desktop-cli.mjs new --name research --cpus 2 --memory 3g
+npx @10xdevs/desktop new --name research --cpus 2 --memory 3g
 ```
 
 The launcher builds the image the first time and reuses it for later desktops.
@@ -42,42 +39,14 @@ In PowerShell, use `curl.exe`. These two endpoints are available without a
 token. Supply the bearer token through your agent's secret configuration
 for desktop actions, shell commands, and screenshots.
 
-To connect from Node.js, build the SDK from the checkout:
-
-```sh
-cd sdk
-npm ci
-npm run build
-```
-
-From `sdk/`, run the following as a Node.js module. Replace `49152` with the
-printed API port and set `DESKTOP_TOKEN` in your local environment to the
-token printed by the launcher.
-
-```js
-import { Desktop } from "./dist/index.js";
-
-const desktop = new Desktop({
-  host: "127.0.0.1",
-  port: 49152,
-  token: process.env.DESKTOP_TOKEN,
-  workspace: "../.desktop-workspaces/research",
-});
-
-await desktop.create("xterm", { title: "desktop-demo" });
-await desktop.waitFor("desktop-demo");
-await desktop.screenshot("example.png");
-```
-
-The screenshot appears in `.desktop-workspaces/research/example.png` at
-the repository root.
+For a TypeScript client, see the [SDK reference](/docs/sdk).
 
 ## Add another desktop
 
-From the repository root, run:
+Run:
 
 ```sh
-node desktop-cli.mjs new --name coding --cpus 1.5 --memory 4g
+npx @10xdevs/desktop new --name coding --cpus 1.5 --memory 4g
 ```
 
 Use its printed URL and token to connect a second agent. Both desktops run

@@ -5,13 +5,11 @@ description: Run desktops on your own Docker host and connect privately over SSH
 
 ## Launch on your server
 
-On a server you manage with Docker and Node.js 20 or newer, clone the
-repository and launch a named desktop with fixed host ports:
+On a server you manage with Docker running and Node.js 20 or newer available,
+launch a named desktop with fixed host ports:
 
 ```sh
-git clone https://github.com/tanav29/desktop.git
-cd desktop
-node desktop-cli.mjs new --name research --api-port 8095 --vnc-port 6080 --cpus 2 --memory 3g
+npx @10xdevs/desktop new --name research --api-port 8095 --vnc-port 6080 --cpus 2 --memory 3g
 ```
 
 The launcher publishes both services on the server's loopback interface.
