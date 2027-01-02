@@ -13,10 +13,10 @@ npx @10xdevs/desktop new --name research --cpus 2 --memory 3g
 npx @10xdevs/desktop new --name coding --core
 ```
 
-The launcher builds the image on first use and starts each desktop in the
-background. It prints the container ID, API URL, generated bearer token, noVNC
-URL, and separate viewer password. Once the container is
-healthy in `docker ps`, open the printed noVNC URL and enter its password.
+The launcher builds the image on first use and reports elapsed time as it
+starts the desktop. When it reports `Ready`, the API health check and noVNC
+page have responded. Open the printed noVNC URL and enter its password. Build
+details are saved to the log path shown during the build.
 Use the desktop's **Apps** menu to open a terminal, workspace, or browser.
 The default image includes Chromium. Use `--core` for tasks that only need
 the desktop and agent tools. With Compose, set `DESKTOP_TARGET=core` in `.env`.

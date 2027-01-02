@@ -12,12 +12,10 @@ npx @10xdevs/desktop new --name research --cpus 2 --memory 3g
 ```
 
 The launcher builds the image the first time and reuses it for later desktops.
-It prints a localhost API URL, an API bearer token, a noVNC URL, and a noVNC
-password. Keep the credentials private. Wait for `healthy` in:
-
-```sh
-docker ps --filter name=desktop-research
-```
+It reports elapsed time for each startup phase and displays the path to the
+full build log when building. `Ready` means the published API health endpoint
+and noVNC page have responded. Keep the printed API bearer token and noVNC
+password private.
 
 ## Open the desktop
 

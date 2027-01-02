@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -44,12 +46,12 @@ const apiPort = "8095/tcp";
 const vncPort = "6080/tcp";
 const desktopFormat = `{"id":{{json .Id}},"name":{{json .Name}},"status":{{json .State.Status}},"entrypoint":{{json .Path}},"exposed":{{json .Config.ExposedPorts}},"ports":{{json .NetworkSettings.Ports}},"mounts":{{json .Mounts}}}`;
 
-function docker(args, { env = process.env, inherit = false } = {}) {
+function docker(args, { env = process.env, stdio = ["ignore", "pipe", "pipe"] } = {}) {
   const result = spawnSync("docker", args, {
     cwd: project,
     encoding: "utf8",
     env,
-    stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
+    stdio,
   });
   if (result.error) throw result.error;
   return result;
@@ -95,13 +97,54 @@ function listDesktops() {
   }
 }
 
-function printEndpoint(label, bindings, suffix = "") {
-  const urls = (bindings ?? []).map(({ HostIp, HostPort }) => {
+function endpointUrls(bindings, suffix = "") {
+  return (bindings ?? []).map(({ HostIp, HostPort }) => {
     const host = HostIp === "0.0.0.0" ? "127.0.0.1" : HostIp;
     const address = host.includes(":") ? `[${host === "::" ? "::1" : host}]` : host;
     return `http://${address}:${HostPort}${suffix}`;
   });
-  console.log(`${label}: ${urls.join(", ") || "not published"}`);
+}
+
+function printEndpoint(label, bindings, suffix = "") {
+  console.log(`${label}: ${endpointUrls(bindings, suffix).join(", ") || "not published"}`);
+}
+
+function buildImage(image, target, progress) {
+  const logPath = path.join(mkdtempSync(path.join(tmpdir(), "desktop-build-")), "build.log");
+  progress(`Building image (log: ${logPath})`);
+  const log = openSync(logPath, "w", 0o600);
+  try {
+    requireSuccess(docker(
+      ["build", "--progress=plain", "--load", "--target", target, "--tag", image, "."],
+      { stdio: ["ignore", log, log] },
+    ), "Desktop image build");
+  } finally {
+    closeSync(log);
+  }
+}
+
+async function waitForDesktop(ports) {
+  const [healthUrl] = endpointUrls(ports[apiPort], "/api/health");
+  const [viewerUrl] = endpointUrls(ports[vncPort], "/vnc.html");
+  const deadline = performance.now() + 45_000;
+
+  async function probe(url, signal) {
+    try {
+      const response = await fetch(url, { signal, redirect: "error" });
+      await response.body?.cancel();
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  for (let remaining = 45_000; remaining > 0; remaining = deadline - performance.now()) {
+    const signal = AbortSignal.timeout(Math.min(1500, Math.ceil(remaining)));
+    const [apiReady, viewerReady] = await Promise.all([probe(healthUrl, signal), probe(viewerUrl, signal)]);
+    if (apiReady && viewerReady) return true;
+    await delay(250);
+  }
+  return false;
 }
 
 function desktopById(id) {
@@ -182,7 +225,9 @@ function createWorkspaceCopy(source, workspace) {
   }
 }
 
-function createDesktop(values) {
+async function createDesktop(values) {
+  const startedAt = performance.now();
+  const progress = message => console.error(`[${((performance.now() - startedAt) / 1000).toFixed(1)}s] ${message}`);
   if (values.workspace !== undefined && values["bind-workspace"] !== undefined) {
     throw new Error("Choose either --workspace or --bind-workspace");
   }
@@ -220,8 +265,11 @@ function createDesktop(values) {
     throw new Error(`A desktop container named ${container} already exists`);
   }
   if (values.build || docker(["image", "inspect", image]).status !== 0) {
-    requireSuccess(docker(["build", "--load", "--target", target, "--tag", image, "."], { inherit: true }), "Desktop image build");
+    buildImage(image, target, progress);
+  } else {
+    progress("Using cached image");
   }
+  progress("Starting desktop");
   if (source) {
     createWorkspaceCopy(source, workspace);
   } else {
@@ -251,6 +299,10 @@ function createDesktop(values) {
     throw err;
   }
 
+  progress("Waiting for API and noVNC");
+  const ready = await waitForDesktop(ports);
+  if (ready) progress("Ready");
+
   console.log(`Started ${name} (${container})`);
   console.log(`ID: ${id}`);
   printEndpoint("API", ports[apiPort]);
@@ -258,10 +310,12 @@ function createDesktop(values) {
   printEndpoint("noVNC", ports[vncPort], "/vnc.html");
   console.log(`noVNC password: ${vncPassword}`);
   console.log(`Workspace: ${workspace}`);
-  console.log(`Check readiness: docker ps --filter name=${container}`);
+  if (!ready) {
+    throw new Error(`API and noVNC did not both respond within 45s. Inspect startup with: docker logs ${container}`);
+  }
 }
 
-function main() {
+async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
@@ -285,7 +339,7 @@ function main() {
 
   const [command = "new", ...args] = positionals;
   if (command === "new" && args.length === 0) {
-    createDesktop(values);
+    await createDesktop(values);
   } else if (command === "ls" && args.length === 0 && Object.keys(values).length === 0) {
     listDesktops();
   } else if (command === "info" && args.length === 1 && Object.keys(values).length === 0) {
@@ -300,7 +354,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (err) {
   console.error(`desktop-cli: ${err.message}`);
   process.exitCode = 1;

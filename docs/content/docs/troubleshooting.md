@@ -16,6 +16,9 @@ docker logs desktop-research
 
 `/api/health` probes the display with `xdpyinfo` and returns `503` if the
 display is unavailable. If you use Compose, read logs with `docker compose logs`.
+The launcher prints the build log path when it builds an image. If the
+readiness check times out, use the printed `docker logs` command to inspect
+the desktop's startup.
 
 ## Failure modes
 
