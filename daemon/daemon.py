@@ -866,7 +866,7 @@ ACTION_KINDS = (
 
 DESKTOP_INSTRUCTIONS = """Use the same API base URL. Send JSON POST bodies and `Authorization: Bearer <token>` if required.
 
-- Launch with `POST /api/create` and `{"command":"pcmanfm /workspace"}`. Use `xterm` for the terminal.
+- Launch a terminal with `POST /api/create` and `{"command":"xterm -title task","title":"task","waitMs":2000}`. If `windowFound` is false, the process was launched and the matching window is still pending. Use `wait_for` before sending input to it.
 - Observe with `GET /api/observe` (JPEG) or `GET /api/windows` (titles).
 - Interact with `POST /api/actions` and `{"actions":[{"do":"click","x":100,"y":200}]}`. Use `key` with `keys` (e.g. `ctrl+l`) or `paste` with `text`. Check `ok` and observe again.
 - Run shell commands with `POST /api/cmd` and `{"cmd":"ls /workspace"}`. Check `exit`. Save files in `/workspace`.
@@ -1345,7 +1345,21 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 # quick check without waiting
                 window_found = bool(_window_ids_for_title(title))
-            return self._json(200, {"pid": p.pid, "log": log_path, "title": title, "startedAt": started_at, "command": command, "windowFound": window_found, "meta": _meta_path(title)})
+            message = (
+                "Process launched and a matching window is visible."
+                if window_found
+                else "Process launched. A matching window is still pending if the command opens one."
+            )
+            return self._json(200, {
+                "pid": p.pid,
+                "log": log_path,
+                "title": title,
+                "startedAt": started_at,
+                "command": command,
+                "windowFound": window_found,
+                "message": message,
+                "meta": _meta_path(title),
+            })
 
         if route in ("/api/kill", "/kill"):
             title = str(body.get("title", body.get("name", "")))

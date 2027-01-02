@@ -176,8 +176,10 @@ await computer.info();
 ```
 
 `spawn()` vs `create()`: `create()` returns just the title (backward compat);
-`spawn()` returns the full `{pid, log, windowFound, meta, ...}` and accepts
-`waitMs` to block until the window appears.
+`spawn()` returns `{pid, log, windowFound, message, meta, ...}` and accepts
+`waitMs` to wait briefly for a matching window. A successful launch can return
+`windowFound: false` while the window is still opening. For GUI commands, call
+`waitFor()` before sending input if the window is still pending.
 
 ## Watch the desktop live
 

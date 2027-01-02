@@ -41,7 +41,7 @@ All JSON unless noted.
 | GET | `/api/identity` | — | `{"name": "research"}` |
 | GET | `/api/health` | — | `{"ok": true, "display": ":99"}` · 503 when X is down |
 | POST | `/api/cmd` | `{"cmd", "timeoutMs"?}` | `{"exit", "stdout", "stderr"}` |
-| POST | `/api/create` | `{"command", "title"?}` | `{"pid", "log"}` |
+| POST | `/api/create` | `{"command", "title"?, "waitMs"?}` | `{"pid", "log", "windowFound", "message", ...}` |
 | POST | `/api/kill` | `{"title"}` | `{"ok": true}` |
 | POST | `/api/actions` | `{"actions": [...]}` | `{"ok", "failedAt"?, "steps", "state"}` |
 | POST | `/api/type` | `{"text", "delayMs"?}` | `{"exit", "stdout", "stderr"}` |
@@ -64,6 +64,13 @@ when authentication is enabled.
 For direct calls to `POST /api/create`, `title` identifies the worker. Set the
 app's window title in its command when you plan to wait for or focus it, for
 example `xterm -title demo`. The TypeScript SDK adds this flag for xterm.
+
+A successful response confirms that the process was launched. `windowFound`
+reports whether a matching window was visible at the end of the check.
+Omit `waitMs` for a single check, or pass up to 15,000 milliseconds to give the
+window time to open. If `windowFound` is false for a GUI app, use `wait_for`
+before focusing the window or sending input. Headless commands can complete
+without opening any window.
 
 ## `POST /api/actions`
 

@@ -48,7 +48,10 @@ export interface CreateResult {
   title: string;
   command: string;
   startedAt: number;
+  /** Whether a matching window was visible when the daemon finished checking. */
   windowFound: boolean;
+  /** Launch and window status message from daemons that provide it. */
+  message?: string;
   meta: string;
 }
 
@@ -465,6 +468,7 @@ export class Desktop {
       command: String(json?.command ?? full),
       startedAt: Number(json?.startedAt ?? Date.now() / 1000),
       windowFound: Boolean(json?.windowFound),
+      message: typeof json?.message === "string" ? json.message : undefined,
       meta: String(json?.meta ?? ""),
     };
   }
