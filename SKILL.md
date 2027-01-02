@@ -31,6 +31,18 @@ Use `ls` and `info <id>` to find a running desktop and its endpoint. IDs are Doc
 
 ## Control a desktop
 
+On the Docker host, copy the commands printed by `new`. They look up the
+desktop's API settings using its container ID.
+
+```sh
+npx @10xdevs/desktop agent <id> health
+npx @10xdevs/desktop agent <id> observe desktop.jpg
+npx @10xdevs/desktop agent <id> cmd "ls /workspace"
+```
+
+Open the saved JPEG to inspect the desktop. Use a fresh filename each time
+you capture the screen.
+
 The CLI manages desktop lifecycle; the desktop's HTTP daemon controls apps and input. For each desktop, use its own API URL and token. `GET /` returns current agent instructions, and `GET /api/health` reports readiness. Send `Authorization: Bearer <token>` to protected endpoints; the daemon can run commands as root inside the container. Use a trusted secret mechanism for tokens.
 
 For example, after setting `DESKTOP_API` to the selected desktop's API URL and `DESKTOP_TOKEN` to its token:
@@ -42,7 +54,7 @@ curl -fsS "$DESKTOP_API/api/cmd" \
   -d '{"cmd":"ls /workspace"}'
 curl -fsS "$DESKTOP_API/api/create" \
   -H "Authorization: Bearer $DESKTOP_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"command":"xterm -title task"}'
+  -d '{"command":"xterm -title task","title":"task","waitMs":2000}'
 curl -fsS "$DESKTOP_API/api/actions" \
   -H "Authorization: Bearer $DESKTOP_TOKEN" -H 'Content-Type: application/json' \
   -d '{"actions":[{"do":"wait_for","window":"task"},{"do":"focus","window":"task"},{"do":"paste","text":"pwd"},{"do":"key","keys":"Return"}]}'

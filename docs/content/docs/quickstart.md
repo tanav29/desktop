@@ -24,8 +24,12 @@ interact with the same JWM session your agent controls.
 
 ## Connect your agent
 
-Point your agent at the printed API URL and tell it to read `GET /`. The
-response includes the `instructions` guide. To check it manually, replace
+On the Docker host, give your agent the commands printed by `new` to check
+health, save a JPEG of the screen, and list `/workspace`. They look up the
+endpoint and API token using the container ID.
+
+For direct API access, point your agent at the printed URL and tell it to
+read `GET /`. The response includes the `instructions` guide. Replace
 `49152` with your printed API port:
 
 ```sh

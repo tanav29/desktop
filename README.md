@@ -51,8 +51,12 @@ ports, workspace settings, and lifecycle commands.
 
 ## Connect an agent
 
+On the Docker host, copy the three commands printed by `new` to check health,
+save a desktop screenshot, and list `/workspace`. The commands use the
+container ID to look up the endpoint and authenticate automatically.
+
 Give your agent the desktop's API URL and supply that desktop's bearer token
-through your agent's secret configuration. Ask it to read `GET /`. The response
+through its secret configuration for direct HTTP or SDK access. The `GET /` response
 includes health information and a Markdown guide to operating the desktop.
 
 | What the agent can do | Daemon endpoint |

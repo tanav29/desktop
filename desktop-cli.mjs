@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -17,6 +17,11 @@ Commands:
   ls                  List running desktops
   info <id>           Show a desktop's status and endpoints
   kill <id>           Stop a desktop
+  agent <id> health   Check desktop health
+  agent <id> observe <file>
+                      Save a JPEG of the desktop to a new local file
+  agent <id> cmd <command>
+                      Run a shell command inside the desktop
   skill               Print the desktop automation SKILL.md
 
 Examples:
@@ -27,6 +32,7 @@ Examples:
 
 The new command may be omitted when passing creation options.
 kill stops the desktop and keeps its container and workspace.
+The agent commands use the selected desktop's API settings from local Docker.
 
 Create options:
   --name <name>       Desktop name (required unless --workspace is used)
@@ -171,6 +177,45 @@ function stopDesktop(id) {
   console.log(`Stopped ${desktop.name.slice(1)} (${desktop.id.slice(0, 12)})`);
 }
 
+async function agentCommand(id, action, argument) {
+  const desktop = desktopById(id);
+  if (desktop.status !== "running") throw new Error(`Desktop ${id} is ${desktop.status}`);
+  const [api] = endpointUrls(desktop.ports?.[apiPort]);
+  if (!api) throw new Error(`Desktop ${id} has no published API port`);
+
+  const headers = {};
+  if (action !== "health") {
+    const env = requireSuccess(
+      docker(["container", "inspect", "--format", "{{json .Config.Env}}", desktop.id]),
+      "Desktop API configuration lookup",
+    );
+    const prefix = "DESKTOP_TOKEN=";
+    const token = JSON.parse(env)?.find(entry => entry.startsWith(prefix))?.slice(prefix.length);
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  const request = { headers, redirect: "error", signal: AbortSignal.timeout(action === "cmd" ? 125_000 : 15_000) };
+  if (action === "cmd") {
+    headers["Content-Type"] = "application/json";
+    request.method = "POST";
+    request.body = JSON.stringify({ cmd: argument });
+  }
+
+  const response = await fetch(`${api}/api/${action}`, request);
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Desktop ${action} failed (HTTP ${response.status})`);
+  }
+  if (action === "observe") {
+    writeFileSync(argument, Buffer.from(await response.arrayBuffer()), { flag: "wx", mode: 0o600 });
+    console.log(`Saved desktop screenshot to ${argument}`);
+    return;
+  }
+  const result = await response.json();
+  console.log(JSON.stringify(result));
+  if (action === "cmd" && result.exit !== 0) process.exitCode = 1;
+}
+
 function workspaceSource(directory) {
   if (directory === "") throw new Error("--workspace needs a directory");
   const source = realpathSync(directory);
@@ -313,6 +358,12 @@ async function createDesktop(values) {
   if (!ready) {
     throw new Error(`API and noVNC did not both respond within 45s. Inspect startup with: docker logs ${container}`);
   }
+
+  const shortId = id.slice(0, 12);
+  console.log("\nTry from the Docker host");
+  console.log(`  npx @10xdevs/desktop agent ${shortId} health`);
+  console.log(`  npx @10xdevs/desktop agent ${shortId} observe desktop-${shortId}.jpg`);
+  console.log(`  npx @10xdevs/desktop agent ${shortId} cmd "ls /workspace"`);
 }
 
 async function main() {
@@ -346,10 +397,17 @@ async function main() {
     showDesktop(args[0]);
   } else if (command === "kill" && args.length === 1 && Object.keys(values).length === 0) {
     stopDesktop(args[0]);
+  } else if (command === "agent" && Object.keys(values).length === 0) {
+    const [id, action, argument] = args;
+    if (!((action === "health" && args.length === 2) ||
+          (["observe", "cmd"].includes(action) && args.length === 3 && argument.trim()))) {
+      throw new Error("Expected 'agent <id> health', 'agent <id> observe <file>', or 'agent <id> cmd <command>'.");
+    }
+    await agentCommand(id, action, argument);
   } else if (command === "skill" && args.length === 0 && Object.keys(values).length === 0) {
     process.stdout.write(readFileSync(new URL("./SKILL.md", import.meta.url), "utf8"));
   } else {
-    throw new Error("Expected 'new', 'ls', 'info <id>', 'kill <id>', or 'skill'. Run with --help for usage.");
+    throw new Error("Expected 'new', 'ls', 'info', 'kill', 'agent', or 'skill'. Run with --help for usage.");
   }
 }
 
