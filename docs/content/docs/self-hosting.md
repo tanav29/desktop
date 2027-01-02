@@ -3,6 +3,25 @@ title: Self-hosting and security
 description: Run desktops on your own Docker host and connect privately over SSH.
 ---
 
+## Security model
+
+- **Container isolation and root.** Each desktop has its own processes and
+  writable container filesystem. Desktop apps and API commands run as root
+  inside the container. The default Chromium image runs Chromium with its
+  sandbox disabled. Use a trusted Docker host and trusted agents, and keep
+  the Docker socket and host credentials outside the workspace. [Docker Engine security](https://docs.docker.com/engine/security/)
+- **Workspace copy.** `--workspace <dir>` copies the source contents, including
+  dotfiles, into a separate `.desktop-workspaces/<name>` directory and mounts
+  that copy at `/workspace`. The desktop reads and edits the copy. Choose a
+  source directory containing only files the agent should be able to read.
+- **Direct workspace mount.** `--bind-workspace <dir>` mounts the original
+  directory read-write at `/workspace`. Edits and deletions inside the desktop
+  affect the host files immediately. [Docker bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
+- **Network access.** The launcher binds incoming API and viewer connections
+  to the Docker host's loopback interface. Container programs can still make
+  outbound connections under the Docker host's network policy. Use the SSH
+  tunnel below for private remote access. [Docker networking](https://docs.docker.com/engine/network/)
+
 ## Launch on your server
 
 On a server you manage with Docker running and Node.js 20 or newer available,
@@ -47,12 +66,8 @@ host. Retrieve them separately over SSH if you need a local copy.
 | noVNC password | Separate credential for viewing and operating the desktop in a browser. |
 | Per-desktop workspace and limits | Each named container has its own workspace by default and independent CPU and memory caps. |
 
-The API token grants full access to its container. Shell commands run as root
-inside it, and Chromium runs with its sandbox disabled. Use a trusted host
-and trusted agents. Keep both ports off the public internet, mount only
-task-specific files, and keep host credentials and the Docker socket outside
-the workspace. The container can make outbound connections according to
-the Docker host's network policy.
+The API token grants full access to its container and mounted files. Keep
+both ports off the public internet.
 
 The SDK's optional `live()` viewer starts a separate HTTP server without
 authentication. If you use it, restrict access with the machine's firewall.

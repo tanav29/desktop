@@ -27,7 +27,11 @@ over in your browser.
 
 The launcher generates a bearer token for the agent and a separate noVNC
 password for you. A bearer token gives an agent full access to its desktop
-and mounted workspace.
+and mounted workspace. Commands run as root inside the container, which can
+make outbound connections under the host's Docker network policy.
+`--workspace` gives the agent a copy of task files, while
+`--bind-workspace` lets it edit an original host directory directly.
+[Security model](/docs/self-hosting#security-model)
 
 ## Project development
 

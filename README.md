@@ -4,6 +4,19 @@ Run multiple Linux desktops on your machine or self-host them on a server you
 control. Each desktop is a Docker container with a JWM desktop, a noVNC viewer,
 and an HTTP daemon that lets agents operate the whole desktop.
 
+## Security model
+
+Each desktop uses Docker container isolation. Apps and API commands run as
+root inside the container, and outbound network access follows the Docker
+host's network policy. The launcher binds the API and viewer to localhost.
+
+`--workspace` copies files, including dotfiles, into a separate workspace
+that the desktop can read and modify. `--bind-workspace` gives the desktop
+read-write access to the original host directory. Give the desktop only
+the files it needs and share its credentials with trusted agents.
+
+See the [security model and remote access guide](docs/content/docs/self-hosting.md#security-model).
+
 ## Start two local desktops
 
 Install and start Docker, install Node.js 20 or newer, then run:
@@ -41,6 +54,9 @@ Use `npx @10xdevs/desktop info <id>` to look up a desktop's status, published
 API and noVNC URLs, and workspace.
 Use `npx @10xdevs/desktop kill <id>` to stop a desktop. Its container and
 workspace are kept, so you can restart it with `docker start <id>`.
+For a finished test, run `docker container rm <id>` after stopping it, then
+delete the disposable workspace folder manually.
+[Remove a finished desktop](docs/content/docs/docker.md#remove-a-finished-desktop)
 
 Run `npx @10xdevs/desktop` for the command overview. To give an agent a
 standalone skill for managing and controlling multiple desktops, save the

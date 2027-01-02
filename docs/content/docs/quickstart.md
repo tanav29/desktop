@@ -3,6 +3,11 @@ title: Quickstart
 description: Launch named Linux desktops, open noVNC, and give an agent access to the daemon.
 ---
 
+Apps run as root in Docker with outbound network access by default. Use
+`--workspace` for an editable copy of task files. Use `--bind-workspace` when
+the desktop should edit an original host folder directly.
+[Security model](/docs/self-hosting#security-model)
+
 ## Launch a named desktop
 
 With [Docker](https://docs.docker.com/get-docker/) running and Node.js 20 or newer available, run:
@@ -61,5 +66,6 @@ docker start desktop-research
 
 Stopping and starting keeps the same container and workspace. After you remove
 a container, launching the same name again reuses its workspace by default.
-See [Docker setup](/docs/docker#run-multiple-computers) for more lifecycle
-commands or [Self-hosting and security](/docs/self-hosting) for remote access.
+To discard a finished test desktop and its workspace, follow the
+[cleanup steps](/docs/docker#remove-a-finished-desktop). For remote access, see
+[Self-hosting and security](/docs/self-hosting).

@@ -86,7 +86,8 @@ npx @10xdevs/desktop new --name coding --api-port 8096 --cpus 1.5 --memory 4g
 Each desktop keeps running in the background after `new` exits. Docker assigns
 free localhost ports when you omit `--api-port` or `--vnc-port`.
 Pass `--core` for tasks that do not need Chromium. The launcher builds the
-selected image on first use and reuses it for later launches.
+selected image on first use and reuses it for later launches. It prints
+elapsed startup phases and reports `Ready` after checking the API and noVNC.
 Add `--build` after changing the image or daemon. Each desktop gets a bind-mounted
 workspace at `.desktop-workspaces/<name>` in the current directory by default.
 Desktop commands run as root inside the container, so package installation and
@@ -128,7 +129,6 @@ docker logs desktop-research
 docker stop desktop-research
 docker start desktop-research
 docker port desktop-research
-docker rm -f desktop-research  # remove the container and keep its workspace
 ```
 
 With Compose, give each desktop its own `-p` project name and set
@@ -139,6 +139,25 @@ to allow viewer connections from outside the container when a token is set.
 Give each agent the API URL and token for its assigned desktop. Use
 `GET /api/identity` to check the name and `GET /` for agent instructions.
 Open the launcher's noVNC URLs to switch between desktops in your browser.
+
+## Remove a finished desktop
+
+1. Find the container ID with `npx @10xdevs/desktop ls`. For a desktop you
+   already stopped, find its ID with `docker container ls -a`.
+2. Record the host workspace path with `npx @10xdevs/desktop info <id>`. Save
+   any files you want to keep, then run `npx @10xdevs/desktop kill <id>` if the
+   desktop is still running. Stopping keeps the container and workspace
+   available for restart.
+3. Run `docker container rm <id>` to remove the stopped container and its
+   container-local files. Docker keeps the image and the mounted workspace.
+4. If the workspace was a disposable default folder or a copy made with
+   `--workspace`, delete that folder after checking it matches the path from
+   step 2. Keep original directories supplied with `--bind-workspace`.
+
+For example, if `info` reported the disposable folder
+`.desktop-workspaces/research` under your current directory, delete it with
+`rm -r -- .desktop-workspaces/research` on Linux or macOS, or
+`Remove-Item -LiteralPath .desktop-workspaces/research -Recurse` in PowerShell.
 
 ## Verifying health
 

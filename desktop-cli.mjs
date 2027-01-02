@@ -32,6 +32,8 @@ Examples:
 
 The new command may be omitted when passing creation options.
 kill stops the desktop and keeps its container and workspace.
+To clean up, record the workspace with info <id>, stop with kill <id>, and run
+docker container rm <id>. Delete disposable .desktop-workspaces folders separately.
 The agent commands use the selected desktop's API settings from local Docker.
 
 Create options:
@@ -174,7 +176,9 @@ function showDesktop(id) {
 function stopDesktop(id) {
   const desktop = desktopById(id);
   requireSuccess(docker(["container", "stop", desktop.id]), "Desktop stop");
-  console.log(`Stopped ${desktop.name.slice(1)} (${desktop.id.slice(0, 12)})`);
+  const shortId = desktop.id.slice(0, 12);
+  console.log(`Stopped ${desktop.name.slice(1)} (${shortId})`);
+  console.log(`To remove the stopped container, run docker container rm ${shortId}`);
 }
 
 async function agentCommand(id, action, argument) {

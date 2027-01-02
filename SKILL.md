@@ -29,6 +29,14 @@ Create a desktop per independent task, with a distinct name. Docker chooses sepa
 
 Use `ls` and `info <id>` to find a running desktop and its endpoint. IDs are Docker container IDs or unique prefixes, not names. `kill <id>` stops the desktop without deleting its container or workspace; restart it with `docker start <id>`. Check readiness via `GET /api/health` before operating it.
 
+For a finished test desktop, use `info <id>` to record the workspace path, stop it with `kill <id>`, then run `docker container rm <id>`. This removes container-local state and keeps the mounted files. Delete a disposable `.desktop-workspaces/<name>` folder separately after checking its path and saving any needed files. Keep original directories supplied through `--bind-workspace`.
+
+Docker isolates each desktop's processes and writable container filesystem.
+Commands run as root inside the container, with outbound network access
+subject to the host's policy. A workspace copy exposes every copied file,
+including dotfiles. A direct bind gives the desktop read-write access to the
+original host directory. Use task-specific files and trusted agents.
+
 ## Control a desktop
 
 On the Docker host, copy the commands printed by `new`. They look up the
